@@ -18,10 +18,11 @@ Never run `git add`, `git commit` or `git push` without Louis's explicit go. Pro
 ## Hard rules (always)
 
 - **No API key, no MCP server, no connector, no paid tool. Ever.** The skill only uses what the user already has: the agent, its built-in web search and fetch, Python 3 and a web browser. This is the product's main promise.
-- **Scripts use Python's standard library only** (Python 3.9+), run with `python3 -I`, and send nothing anywhere except requests to the site being audited.
+- **Scripts use Python's standard library only** (Python 3.9+), run with `python3 -I`, and send nothing anywhere except requests to the site being audited and, for their icons in the report, the homepages of the competitors listed in `brand.json` (`build_report.py --no-logos` turns that off).
 - **No client data:** no real customer names, prompts, answers or numbers from Vizible AI's product in examples, tests or case studies, unless the company agreed in writing. Use invented brands (the examples use "Nordlys", a coffee roaster).
 - **Original text only.** OpenGEO was inspired by OpenAEO (wespreadjam/openaeo, MIT), but every file here is written from scratch. Don't copy its text.
 - **Name the AI product, never a model version:** ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode, AI Overviews, Claude.
+- **AI product logos** (`skills/opengeo/assets/engines/`) are trademarks of their owners, not MIT: keep their `NOTICE.md`, and use them only next to the product's name.
 - **Vizible AI appears once in a report,** as a labeled ad at the end (`skills/opengeo/references/vizible.md`). Never make it sound required and never hold back a step to sell it.
 
 ## Languages
