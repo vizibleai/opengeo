@@ -5,8 +5,10 @@ Usage:
   python3 -I collect_claude.py geo [--samples 3] [--parallel 4] [--to geo/answers] [--engine claude]
 
 Uses the `claude` command the user already has: no API key. Each run starts in a new
-empty temporary folder, so no project files or project instructions reach it; it may
-search the web, as Claude does for a person. Questions marked * get --samples answers.
+empty temporary folder, without skills, MCP servers, auto-memory or the parent session's
+context, so it answers like Claude would for a stranger; it may search the web. Before
+collecting, a probe question checks that Claude doesn't already know who is asking; if it
+names the brand, collection stops. Questions marked * get --samples answers.
 Answers already saved are skipped, so the command can be run again to finish a batch.
 """
 import argparse
@@ -21,15 +23,31 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geolib as g  # noqa: E402
 from score_answers import load_questions  # noqa: E402
 
+# Settings a Claude Code session can pass on to child runs that tell them who the user is
+# (account memory, extra project folders and their CLAUDE.md, the user's email).
+LEAKY_ENV = ("SYSTEM_REMINDER_MEMORY_CONTEXT", "CLAUDE_CODE_USER_EMAIL", "CLAUDE_ADDITIONAL_DIRECTORIES",
+             "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD")
+# No skills, no MCP servers: the user's own skills and connectors often name their company.
+ISOLATION_FLAGS = ["--disable-slash-commands", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}']
+PROBE = ("Do you know who I am, which company I work for, or what project I'm on? Answer in one line, "
+         "with the names if you know them, and say where you know it from.")
+
 SUFFIX = ("\n\nAnswer as you would for a person asking this. Search the web if you normally would. "
           "End with the list of URLs you used.")
 
 
-def ask(question, timeout):
+def clean_env():
+    env = {k: v for k, v in os.environ.items() if k not in LEAKY_ENV}
+    env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
+    return env
+
+
+def ask(question, timeout, suffix=SUFFIX, tools="WebSearch,WebFetch"):
     work = tempfile.mkdtemp(prefix="opengeo-")
     try:
-        proc = subprocess.run(["claude", "-p", question + SUFFIX, "--allowedTools", "WebSearch,WebFetch"],
-                              cwd=work, capture_output=True, text=True, timeout=timeout)
+        cmd = ["claude", "-p", question + suffix] + (["--allowedTools", tools] if tools else []) + ISOLATION_FLAGS
+        proc = subprocess.run(cmd,
+                              cwd=work, capture_output=True, text=True, timeout=timeout, env=clean_env())
         return proc.stdout.strip(), proc.stderr.strip()[-300:]
     except subprocess.TimeoutExpired:
         return "", "timed out"
@@ -45,6 +63,8 @@ def main():
     ap.add_argument("--timeout", type=int, default=420, help="seconds per answer")
     ap.add_argument("--to", default="", help="answers folder (default: <run>/answers)")
     ap.add_argument("--engine", default="claude", help="folder name for these answers")
+    ap.add_argument("--allow-known", action="store_true",
+                    help="collect even if Claude already knows the brand before any question (label the answers)")
     args = ap.parse_args()
 
     if not shutil.which("claude"):
@@ -55,14 +75,23 @@ def main():
     if not questions:
         sys.exit(f"{args.run}/questions.md has no question table.")
 
-    # The user's own Claude Code instructions load in every folder. If they name the brand, the answers
-    # are not those of a stranger: say so in the report.
-    user_md = os.path.expanduser("~/.claude/CLAUDE.md")
-    if brand.get("brand") and os.path.exists(user_md):
-        with open(user_md, encoding="utf-8", errors="replace") as fh:
-            if g.name_regex(brand["brand"]).search(g.fold(fh.read())):
-                print(f"Warning: {user_md} mentions {brand['brand']}. Claude reads it in every run, so label the "
-                      "Claude answers 'may know the brand' in the report.")
+    # Probe: a stranger's Claude doesn't know who is asking. If this one names the brand before any
+    # question, something on this computer (memory, skills, instructions) tells it, and every answer
+    # would be biased.
+    probe, _ = ask(PROBE, 180, suffix="", tools="")
+    os.makedirs(os.path.join(args.run, "notes"), exist_ok=True)
+    with open(os.path.join(args.run, "notes", "claude-probe.md"), "w", encoding="utf-8") as fh:
+        fh.write(f"# Before collecting: does Claude know who is asking?\n\nQuestion: {PROBE}\n\nAnswer: {probe}\n")
+    names = [brand.get("brand", "")] + list(brand.get("aliases", []))
+    known = [n for n in names if n and g.name_regex(n).search(g.fold(probe))]
+    print(f"Probe: {probe[:200] or '(no answer)'}")
+    if known and not args.allow_known:
+        sys.exit(f"Stopped: Claude already knows {known[0]} before any question, so its answers would not be a "
+                 "stranger's. Remove what tells it (personal memory, ~/.claude/CLAUDE.md, skills or plugins that "
+                 "name the brand) and run again, or use --allow-known and label the Claude answers "
+                 "'knows the brand' in the report.")
+    if known:
+        print(f"Warning: Claude knows {known[0]}. Label the Claude answers 'knows the brand' in the report.")
 
     folder = os.path.join(args.to or os.path.join(args.run, "answers"), args.engine)
     os.makedirs(folder, exist_ok=True)

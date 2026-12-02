@@ -224,7 +224,10 @@ def main():
 
     # schema
     gaps = " ".join(site.get("brand", {}).get("gaps", []))
-    if "Organization" in gaps or "sameAs" in gaps or brand.get("type") in SCHEMA_BY_TYPE:
+    have = {str(t).lower() for t in site.get("homepage", {}).get("schema_types", [])}
+    wanted = SCHEMA_BY_TYPE.get(brand.get("type", ""), "").lower()
+    missing_type = bool(wanted) and wanted not in have and not (wanted == "onlinestore" and "store" in have)
+    if "Organization" in gaps or "sameAs" in gaps or "schema has no description" in gaps or missing_type:
         schema, prices = make_schema(brand, site)
         with open(os.path.join(out, "schema.json"), "w", encoding="utf-8") as fh:
             json.dump(schema, fh, ensure_ascii=False, indent=2)

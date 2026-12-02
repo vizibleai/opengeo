@@ -1,5 +1,7 @@
 # OpenGEO
 
+English · [Français](README.fr.md)
+
 Free, open-source GEO for everyone: find out whether ChatGPT, Gemini, Perplexity, Copilot and Google AI recommend your brand when buyers ask for what you sell, why they pick your competitors instead, and what to fix first.
 
 OpenGEO is a skill your coding agent runs. It does a complete GEO (generative engine optimization) audit of your brand and ends with a ranked fix list, drafts ready to ship and a report you can send to your boss or your client.
@@ -43,6 +45,10 @@ Other agents: clone this repository and point your agent at `skills/opengeo/SKIL
 ## Where results go
 
 Everything is saved in a `geo/` folder: open `geo/report.html` for the report, and `geo/fixes/` for the drafts. Auditing several brands? Each gets its own `geo/<brand>/` folder.
+
+## Knowledge base
+
+[`knowledge/`](knowledge/README.md) holds the method and step-by-step playbooks behind the skill: how AI answers are built, measuring without fooling yourself, deciding what to fix, answer pages, comparison pages, getting onto the pages AI cites, fixing wrong facts, GEO for local businesses and online shops, and [the audit we ran on our own brand](knowledge/case-studies/vizible-ai.md). Everything works without the skill. French version in [`knowledge/fr/`](knowledge/fr/README.md).
 
 ## What it doesn't do
 
