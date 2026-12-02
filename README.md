@@ -23,7 +23,7 @@ In Claude Code:
 /plugin install opengeo@vizibleai
 ```
 
-Then ask: **"run an OpenGEO audit for example.com"**. The agent asks once for what it can't find on your site, shows you the questions before collecting anything, and tells you how long each step takes.
+Then ask: **"run an OpenGEO audit for example.com"**. The agent shows you the questions and asks for one yes. Then it works on its own: it asks Claude, does its research while the answers come in, and explains the result in the chat.
 
 You need Claude Code, Python 3.9 or later and a web browser. Nothing else.
 
@@ -32,7 +32,8 @@ You need Claude Code, Python 3.9 or later and a web browser. Nothing else.
 | Step | What happens |
 |---|---|
 | **Questions** | Builds 30 questions your buyers ask AI, half in their own words with your category's jargon banned, by persona, budget, city, use case, "best", "alternatives to", "X vs Y" and price. Questions with your name stay out of the score. |
-| **Answers** | Asks Claude automatically. For ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode and AI Overviews, it builds a collection page: one click opens each question already typed, one paste saves the answer. About 15 minutes per engine instead of an afternoon. |
+| **Answers** | Asks Claude automatically, several times on the questions closest to buying. If you also want ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode and AI Overviews, a collection page opens each question already typed and saves each pasted answer straight into the audit. It's optional: the audit doesn't wait for it. |
+| **Research** | While Claude answers, the agent searches your brand the way a buyer would, reads your category's rankings, Reddit, YouTube and directories, and finds what your profiles (G2, Capterra, Google...) get wrong. |
 | **Score** | Separates mentions, recommendations and citations. Your position, the tone, share of voice against each competitor, competitors you weren't tracking, and questions nobody wins yet. |
 | **Sources** | Maps the sources each AI trusts in your category (forums, videos, review sites, lists, news) and finds the pages that name your competitors and not you. |
 | **Accuracy** | Checks what AI says about your prices, offers and facts against your live site, and traces each wrong claim to the page it came from. |
@@ -45,7 +46,9 @@ You need Claude Code, Python 3.9 or later and a web browser. Nothing else.
 
 ## What you get
 
-**A collection page that does the tedious part.** One click opens each question in ChatGPT, Perplexity, Google AI Mode or AI Overviews, already typed (ChatGPT in a temporary chat). One paste saves the answer, links to sources included. Gemini and Copilot take a paste of the question. Claude is asked automatically by the agent, or gets its own tab if the `claude` command isn't installed. Nothing leaves your browser.
+**A full audit with nothing to do by hand.** Claude is asked automatically, and the agent explains the result in the chat. The report opens beside the conversation.
+
+**The other AI engines, if you want them.** A collection page opens each question in ChatGPT, Perplexity, Google AI Mode or AI Overviews, already typed (ChatGPT in a temporary chat). One paste saves the answer straight into the audit, links to sources included: nothing to download. Gemini and Copilot take a paste of the question. The page is served by your own computer, and nothing goes anywhere else.
 
 <p align="center"><img src="assets/collect.png" alt="The OpenGEO collection page: one button per question and engine, a box to paste each answer, progress per engine." width="85%"></p>
 

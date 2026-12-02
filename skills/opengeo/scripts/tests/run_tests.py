@@ -287,6 +287,73 @@ class TestCollectionAndImport(unittest.TestCase):
         self.assertEqual(r["no_answer_shown"], {"aioverview": 1})
         self.assertTrue(r["answers"]["perplexity/q02"]["brand_named"])
 
+    def test_collection_server_saves_answers_straight_into_the_audit(self):
+        import http.client
+        import collect_server
+        run_script("make_collector.py", self.run_dir, "--engines", "chatgpt,aioverview")
+        with open(os.path.join(self.run_dir, "collect.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        to = os.path.join(self.run_dir, "answers")
+        port = [0]
+        logged = []
+        server = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", 0), collect_server.make_handler(page, "secret-key", to, port,
+                                                          log=lambda m, **k: logged.append(m)))
+        port[0] = server.server_address[1]
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        def call(method, path, body=None, host=None, key="secret-key", origin=None):
+            conn = http.client.HTTPConnection("127.0.0.1", port[0], timeout=10)
+            headers = {"Host": host or f"127.0.0.1:{port[0]}", "Content-Type": "application/json"}
+            if key:
+                headers["X-OpenGEO-Key"] = key
+            if origin:
+                headers["Origin"] = origin
+            conn.request(method, path, body=json.dumps(body) if body is not None else None, headers=headers)
+            r = conn.getresponse()
+            out = (r.status, r.read().decode("utf-8"))
+            conn.close()
+            return out
+
+        status, html = call("GET", "/?k=secret-key")
+        self.assertEqual(status, 200)
+        self.assertIn('window.OPENGEO_SAVE = {"token": "secret-key"}', html)
+        self.assertEqual(call("GET", "/")[0], 404, "the page needs the key in its link")
+        answer = {"engine": "chatgpt", "id": "q01", "sample": 2, "text": "Try [Nordlys](https://nordlys.coffee/)."}
+        self.assertEqual(call("POST", "/answer", answer)[0], 200)
+        saved = os.path.join(to, "chatgpt", "q01-2.md")
+        with open(saved, encoding="utf-8") as fh:
+            self.assertIn("nordlys.coffee", fh.read())
+        self.assertEqual(logged, ["saved chatgpt/q01-2.md"])
+        # A new paste replaces the old one; clearing deletes the file.
+        self.assertEqual(call("POST", "/answer", dict(answer, text="Café Brasero."))[0], 200)
+        with open(saved, encoding="utf-8") as fh:
+            self.assertEqual(fh.read().strip(), "Café Brasero.")
+        self.assertEqual(call("POST", "/answer", {"engine": "aioverview", "id": "q02", "no_answer": True})[0], 200)
+        with open(os.path.join(to, "aioverview", "q02.md"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read().strip(), "[no answer shown]")
+        self.assertEqual(call("POST", "/answer", {"engine": "chatgpt", "id": "q01", "sample": 2, "clear": True})[0], 200)
+        self.assertFalse(os.path.exists(saved))
+        # Refused: no key, a wrong key, another site's page, another host name, paths outside the audit.
+        self.assertEqual(call("POST", "/answer", answer, key="")[0], 403)
+        self.assertEqual(call("POST", "/answer", answer, key="guess")[0], 403)
+        self.assertEqual(call("POST", "/answer", answer, origin="https://evil.example")[0], 403)
+        self.assertEqual(call("POST", "/answer", answer, host="evil.example")[0], 404)
+        self.assertEqual(call("GET", "/?k=secret-key", host=f"evil.example:{port[0]}")[0], 404)
+        self.assertEqual(call("POST", "/answer", dict(answer, id="../../x"))[0], 400)
+        self.assertEqual(call("POST", "/answer", dict(answer, engine="../x"))[0], 400)
+        self.assertEqual(call("POST", "/answer", dict(answer, sample="9999"))[0], 400)
+        self.assertEqual(sorted(os.listdir(to)), ["aioverview", "chatgpt", "claude"])  # claude: the fixture's
+        self.assertFalse(any(os.path.exists(os.path.join(d, "x.md")) for d in (self.tmp, self.run_dir, to)))
+
+    def test_collection_server_needs_a_current_page(self):
+        proc = subprocess.run([sys.executable, "-I", os.path.join(SCRIPTS, "collect_server.py"), self.run_dir],
+                              capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("make_collector.py", proc.stderr)
+
     def test_wrong_brand_is_refused(self):
         path = os.path.join(self.tmp, "answers.json")
         with open(path, "w", encoding="utf-8") as fh:
@@ -609,7 +676,8 @@ class TestHardening(unittest.TestCase):
         with open(fake, "w", encoding="utf-8") as fh:
             fh.write("#!" + sys.executable + " -I\n"
                      "import json, sys\n"
-                     f"open({log!r}, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
+                     "import os\n"
+                     f"open({log!r}, 'a').write(json.dumps([os.getcwd()] + sys.argv[1:]) + '\\n')\n"
                      "print('I have no idea who you are.' if '--tools' in sys.argv and "
                      "sys.argv[sys.argv.index('--tools') + 1] == '' else 'Try Café Brasero. https://cafebrasero.coffee')\n")
         os.chmod(fake, 0o755)
@@ -625,12 +693,43 @@ class TestHardening(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         with open(log, encoding="utf-8") as fh:
             calls = [json.loads(line) for line in fh]
-        for argv in calls:
+        runs = [c for c in calls if c[1:3] != ["auth", "status"]]
+        for cwd, *argv in runs:
             tools = argv[argv.index("--tools") + 1]
             self.assertIn(tools, ("", "WebSearch,WebFetch"))
             self.assertEqual(argv[argv.index("--permission-mode") + 1], "dontAsk")
             self.assertEqual(argv[argv.index("--setting-sources") + 1], "project,local")
+            # Claude sees the folder's name: nothing in it may hint at the audit.
+            self.assertNotIn("opengeo", os.path.basename(cwd).lower())
+            # Every question run is told to answer as for anyone; the probe is not, so it shows what Claude knows.
+            self.assertEqual("--append-system-prompt" in argv, tools != "")
         self.assertTrue(os.listdir(os.path.join(self.tmp, "a", "claude")))
+
+    def test_company_email_stops_collection(self):
+        import collect_claude
+        brand = g.load_brand(os.path.join(self.run_dir, "brand.json"))
+        self.assertEqual(collect_claude.email_gives_away("jane.doe@gmail.com", brand), "")
+        self.assertEqual(collect_claude.email_gives_away("jane@shop.nordlys.coffee", brand), "shop.nordlys.coffee")
+        self.assertEqual(collect_claude.email_gives_away("jane@nordlyscoffee.fr", brand), "Nordlys")
+        self.assertEqual(collect_claude.email_gives_away("", brand), "")
+        bindir = os.path.join(self.tmp, "bin")
+        os.makedirs(bindir)
+        log = os.path.join(self.tmp, "calls.jsonl")
+        fake = os.path.join(bindir, "claude")
+        with open(fake, "w", encoding="utf-8") as fh:
+            fh.write("#!" + sys.executable + " -I\n"
+                     "import json, sys\n"
+                     f"open({log!r}, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
+                     "print(json.dumps({'loggedIn': True, 'email': 'jane@nordlys.coffee'}) if sys.argv[1:3] == "
+                     "['auth', 'status'] else 'Hello')\n")
+        os.chmod(fake, 0o755)
+        env = dict(os.environ, PATH=bindir + os.pathsep + os.environ.get("PATH", ""))
+        proc = subprocess.run([sys.executable, "-I", os.path.join(SCRIPTS, "collect_claude.py"), self.run_dir,
+                               "--to", os.path.join(self.tmp, "a")], capture_output=True, text=True, env=env, timeout=60)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("jane@nordlys.coffee", proc.stderr)
+        with open(log, encoding="utf-8") as fh:
+            self.assertEqual([json.loads(line)[:2] for line in fh], [["auth", "status"]], "no Claude run before the stop")
 
     def test_collect_claude_error_is_not_an_answer(self):
         bindir = os.path.join(self.tmp, "bin")

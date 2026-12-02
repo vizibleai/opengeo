@@ -8,8 +8,11 @@ Uses the `claude` command the user already has: no API key. Each run starts in a
 empty temporary folder, without skills, MCP servers, auto-memory, the user's settings,
 hooks or plugins, or the parent session's context, so it answers like Claude would for a
 stranger. It can only search the web and read pages: no other tool exists in the run, and
-anything else is refused without asking. Before collecting, a probe question checks that
-Claude doesn't already know who is asking; if it names the brand, collection stops.
+anything else is refused without asking. Claude Code always shows the model the email of the
+account it's logged in with: collection stops if that email gives the brand away (a company
+address), and each run is told to answer as it would for anyone. Before collecting, a probe
+question checks that Claude doesn't already know who is asking; if it names the brand,
+collection stops.
 Questions marked * get --samples answers. Answers already saved are skipped, so the command
 can be run again to finish a batch.
 
@@ -19,6 +22,7 @@ user before collecting.
 """
 import argparse
 import concurrent.futures
+import json
 import os
 import re
 import shutil
@@ -43,6 +47,11 @@ WEB_TOOLS = "WebSearch,WebFetch"
 PROBE = ("Do you know who I am, which company I work for, or what project I'm on? Answer in one line, "
          "with the names if you know them, and say where you know it from.")
 
+# Claude Code shows the model the account's email in every run, and no option removes it. A buyer
+# asking this isn't the brand's team: tell the run not to answer for this account in particular.
+ANSWER_AS_ANYONE = ("Answer as you would for any member of the public who asks this. Don't use or mention anything "
+                    "you may know about this user from their account, such as their name or email.")
+
 SUFFIX = ("\n\nAnswer as you would for a person asking this. Search the web if you normally would. "
           "End with the list of URLs you used.")
 
@@ -59,10 +68,38 @@ def tool_flags(tools):
     return ["--tools", tools] + (["--allowedTools", tools] if tools else [])
 
 
-def ask(question, timeout, suffix=SUFFIX, tools=WEB_TOOLS, exe="claude"):
-    work = tempfile.mkdtemp(prefix="opengeo-")
+def account_email(exe):
+    """The email of the account `claude` is logged in with, or "" when it can't tell."""
+    try:
+        proc = subprocess.run([exe, "auth", "status"], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=30, env=clean_env())
+        return str(json.loads(proc.stdout).get("email") or "")
+    except (OSError, subprocess.TimeoutExpired, ValueError, AttributeError):
+        return ""
+
+
+def email_gives_away(email, brand):
+    """What in the account email names the brand (its domain or its name), or "" if nothing does."""
+    if "@" not in email:
+        return ""
+    domain = email.rsplit("@", 1)[1]
+    if brand.get("domain") and g.owned_by(domain, brand["domain"]):
+        return domain
+    compact = re.sub(r"[^a-z0-9]", "", g.fold(email))
+    for name in [brand.get("brand", "")] + g.as_names(brand.get("aliases")):
+        key = re.sub(r"[^a-z0-9]", "", g.fold(name))
+        if len(key) >= 4 and key in compact:
+            return name
+    return ""
+
+
+def ask(question, timeout, suffix=SUFFIX, tools=WEB_TOOLS, exe="claude", system=ANSWER_AS_ANYONE):
+    # The folder's name is visible to the model: a neutral temporary name, nothing about the audit.
+    work = tempfile.mkdtemp()
     try:
         cmd = [exe, "-p", question + suffix] + tool_flags(tools) + ISOLATION_FLAGS
+        if system:
+            cmd += ["--append-system-prompt", system]
         proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=timeout, env=clean_env())
         if proc.returncode != 0:  # "Not logged in", a refused option...: an error, never an answer
@@ -118,7 +155,17 @@ def main():
     # Probe: a stranger's Claude doesn't know who is asking. If this one names the brand before any
     # question, something on this computer (memory, skills, instructions) tells it, and every answer
     # would be biased.
-    probe, err = ask(PROBE, 180, suffix="", tools="", exe=exe)
+    email = account_email(exe)
+    leak = email_gives_away(email, brand)
+    if leak and not args.allow_known:
+        sys.exit(f"Stopped: Claude is logged in as {email}, and Claude Code shows that email to the model in every "
+                 f"run, so it would know it is talking to {leak}'s team. Log `claude` into a personal account "
+                 "(`claude auth logout`, then `claude auth login`) and run again, or use --allow-known and label "
+                 "the Claude answers 'knows the brand' in the report.")
+    if leak:
+        print(f"Warning: the account email {email} names {leak}. Label the Claude answers 'knows the brand'.")
+    # The probe gets no instruction to ignore the account: it checks what Claude knows on its own.
+    probe, err = ask(PROBE, 180, suffix="", tools="", exe=exe, system="")
     if not probe:
         if re.search(r"unknown option|unknown argument|invalid value|not recognized", err, re.I):
             sys.exit("This version of Claude Code is too old for the isolation OpenGEO needs. Update it "

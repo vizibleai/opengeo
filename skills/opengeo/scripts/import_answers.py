@@ -20,6 +20,38 @@ import geolib as g  # noqa: E402
 NO_ANSWER = "[no answer shown]"
 
 
+def answer_path(to, answer):
+    """Where one answer from the collection page goes, or None if its engine or id is not valid."""
+    engine = re.sub(r"[^a-z0-9-]", "", str(answer.get("engine", "")).lower())
+    qid = str(answer.get("id", "")).lower()
+    try:
+        sample = int(answer.get("sample") or 1)
+    except (TypeError, ValueError):
+        return None
+    if not engine or not re.fullmatch(r"[qb]\d+", qid) or not 1 <= sample <= 20:
+        return None
+    return os.path.join(to, engine, qid + (f"-{sample}" if sample > 1 else "") + ".md")
+
+
+def write_answer(to, answer, force=False):
+    """Save one answer. Returns (status, path): written, same, kept (differs, not forced) or skipped."""
+    path = answer_path(to, answer)
+    text = NO_ANSWER if answer.get("no_answer") else str(answer.get("text", "")).strip()
+    if not path or not text:
+        return "skipped", path
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            old = fh.read().strip()
+        if old == text:
+            return "same", path
+        if not force:
+            return "kept", path
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text + "\n")
+    return "written", path
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run")
@@ -36,34 +68,13 @@ def main():
         sys.exit(f"{args.file} is for '{data['brand']}', but {args.run}/brand.json is for '{brand['brand']}'.")
     to = args.to or os.path.join(args.run, "answers")
 
-    written = same = kept = skipped = 0
+    counts = {"written": 0, "same": 0, "kept": 0, "skipped": 0}
     for a in data["answers"]:
-        engine = re.sub(r"[^a-z0-9-]", "", str(a.get("engine", "")).lower())
-        qid = str(a.get("id", "")).lower()
-        if not engine or not re.match(r"^[qb]\d+$", qid):
-            skipped += 1
-            continue
-        sample = int(a.get("sample") or 1)
-        text = NO_ANSWER if a.get("no_answer") else str(a.get("text", "")).strip()
-        if not text:
-            skipped += 1
-            continue
-        folder = os.path.join(to, engine)
-        os.makedirs(folder, exist_ok=True)
-        path = os.path.join(folder, qid + (f"-{sample}" if sample > 1 else "") + ".md")
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as fh:
-                old = fh.read().strip()
-            if old == text:
-                same += 1
-                continue
-            if not args.force:
-                kept += 1
-                print(f"kept existing {path} (differs; use --force to replace)")
-                continue
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(text + "\n")
-        written += 1
+        status, path = write_answer(to, a, force=args.force)
+        counts[status] += 1
+        if status == "kept":
+            print(f"kept existing {path} (differs; use --force to replace)")
+    written, same, kept, skipped = counts["written"], counts["same"], counts["kept"], counts["skipped"]
     print(f"{written} answers written to {to}, {same} already there, {kept} kept, {skipped} skipped.")
 
 
