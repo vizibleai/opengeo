@@ -5,6 +5,8 @@ Run: python3 -I skills/opengeo/scripts/tests/run_tests.py
 """
 import datetime
 import functools
+import re
+from html import unescape as html_unescape
 import http.server
 import json
 import os
@@ -320,6 +322,35 @@ class TestCompareAndReport(unittest.TestCase):
         self.assertIn("Questions won or improved (1)", out)
         self.assertIn("where to buy good coffee beans", out)
         self.assertIn("Questions lost or worse (0)", out)
+
+    def test_handoff_button(self):
+        import base64 as b64
+        run_script("score_answers.py", self.run_dir)
+        note = ("# GEO audit · Nordlys\n\nVerdict.\n\n## From the makers of this skill\n\n> This is an ad. Nothing in "
+                "this report depends on it. https://vizibleai.com/en/start?utm_source=opengeo&utm_medium=skill\n")
+        with open(os.path.join(self.run_dir, "report.md"), "w", encoding="utf-8") as fh:
+            fh.write(note)
+        run_script("build_report.py", self.run_dir, "--no-logos")
+        with open(os.path.join(self.run_dir, "report.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        m = re.search(r'<a class="cta" href="([^"]+)">Track these questions every day</a>', page)
+        self.assertTrue(m, "the note's link becomes the button")
+        url = html_unescape(m.group(1))
+        self.assertTrue(url.startswith("https://vizibleai.com/en/start?utm_source=opengeo&utm_medium=skill"))
+        encoded = url.split("#d=", 1)[1]
+        data = json.loads(b64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode("utf-8"))
+        self.assertEqual(data["website"], "nordlys.coffee")
+        self.assertEqual(data["country"], "FR")
+        self.assertIn("best specialty coffee subscription in France", data["questions"])
+        self.assertNotIn("what is Nordlys", data["questions"], "branded questions stay out")
+        self.assertIn({"name": "Café Lomi", "domain": "cafelomi.com"}, data["competitors"])
+        self.assertEqual(data["questions"][0], "best specialty coffee subscription in France",
+                         "questions close to buying (q01*) come first")
+        with open(os.path.join(self.run_dir, "report.md"), "w", encoding="utf-8") as fh:
+            fh.write("# GEO audit · Nordlys\n\nVerdict.\n")
+        run_script("build_report.py", self.run_dir, "--no-logos")
+        with open(os.path.join(self.run_dir, "report.html"), encoding="utf-8") as fh:
+            self.assertNotIn('class="cta"', fh.read(), "no note, no button")
 
     def test_report(self):
         run_script("score_answers.py", self.run_dir)
