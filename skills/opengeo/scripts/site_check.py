@@ -9,7 +9,7 @@ Checks AI crawler access (robots.txt and CDN blocking), text readable without
 JavaScript, noindex and canonicals, the sitemap, llms.txt, prices as text, and
 whether the brand describes itself the same way in titles, descriptions, schema
 and llms.txt. Crawls up to --crawl pages from the sitemap, key pages first.
-Only sends requests to the audited site.
+Only sends requests to the audited site (and its subdomains).
 """
 import argparse
 import os
@@ -140,9 +140,13 @@ def is_allowed(groups, agent, path):
 
 # ---------------------------------------------------------------- sitemap
 
-def read_sitemaps(urls, max_files=8, rewrite=lambda u: u):
-    found, lastmods, errors, seen = [], [], [], set()
-    queue = [rewrite(u) for u in urls]
+def read_sitemaps(urls, max_files=8, rewrite=lambda u: u, keep=lambda u: True):
+    """Returns (page URLs, lastmod dates, errors, the sitemap files that were read).
+
+    keep(url) says whether a URL belongs to the audited site: other hosts are never fetched.
+    """
+    found, lastmods, errors, seen, read = [], [], [], set(), []
+    queue = [rewrite(u) for u in urls if keep(u)]
     while queue and len(seen) < max_files:
         url = queue.pop(0)
         if url in seen:
@@ -152,11 +156,16 @@ def read_sitemaps(urls, max_files=8, rewrite=lambda u: u):
         if res["status"] != 200:
             errors.append(f"{url}: {res['status'] or res['error']}")
             continue
+        text = res["text"].lstrip()
+        if re.search(r"<!(DOCTYPE|ENTITY)", text[:4000], re.I):  # a sitemap never needs them; they can blow up the parser
+            errors.append(f"{url}: declares a DOCTYPE or entities, not read")
+            continue
         try:
-            root = ET.fromstring(res["text"].lstrip().encode("utf-8"))
+            root = ET.fromstring(text.encode("utf-8"))
         except ET.ParseError:
             errors.append(f"{url}: not valid XML")
             continue
+        read.append(url)
         tag = root.tag.split("}")[-1]
         for node in root:
             loc = lastmod = None
@@ -166,7 +175,7 @@ def read_sitemaps(urls, max_files=8, rewrite=lambda u: u):
                     loc = (child.text or "").strip()
                 elif name == "lastmod":
                     lastmod = (child.text or "").strip()[:10]
-            if not loc:
+            if not loc or not keep(loc):
                 continue
             if tag == "sitemapindex":
                 queue.append(rewrite(loc))
@@ -174,7 +183,7 @@ def read_sitemaps(urls, max_files=8, rewrite=lambda u: u):
                 found.append(loc)
                 if lastmod:
                     lastmods.append(lastmod)
-    return found, lastmods, errors, sorted(seen)
+    return found, lastmods, errors, read
 
 
 def crawl_order(urls, base_host):
@@ -378,7 +387,9 @@ def main():
     sitemap_urls = robot_sitemaps or [base + "/sitemap.xml", base + "/sitemap_index.xml"]
     # With --base-url (tests), the sitemap still names the real domain: map its URLs to the local server.
     local = (lambda u: base + urlparse(u).path) if args.base_url else (lambda u: u)
-    urls, lastmods, sm_errors, sm_files = read_sitemaps(sitemap_urls, rewrite=local)
+    urls, lastmods, sm_errors, sm_files = read_sitemaps(sitemap_urls, rewrite=local,
+                                                        keep=lambda u: g.owned_by(g.host_of(u), domain)
+                                                        or g.host_of(u) == g.host_of(base))
     urls = [local(u) for u in urls]
     distinct = sorted(set(lastmods))
     out["sitemap"] = {"files": sm_files, "errors": sm_errors, "urls": len(urls),
@@ -388,10 +399,10 @@ def main():
         problem(problems, "medium", "No sitemap found, or it lists no pages", base + "/sitemap.xml",
                 "Publish a sitemap and reference it in robots.txt; submit it in Google Search Console and Bing Webmaster Tools.")
     elif len(urls) > 20 and len(distinct) == 1:
-        problem(problems, "low", "Every page in the sitemap has the same last-modified date", sm_files[0],
+        problem(problems, "low", "Every page in the sitemap has the same last-modified date", sm_files[-1],
                 "Use each page's real last change date; a fake date makes freshness useless.")
     elif len(urls) > 20 and len(lastmods) < len(urls) / 2:
-        problem(problems, "low", "Most sitemap pages have no last-modified date", sm_files[0],
+        problem(problems, "low", "Most sitemap pages have no last-modified date", sm_files[-1],
                 "Add <lastmod> with each page's real last change date.")
 
     # Pricing page

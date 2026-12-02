@@ -31,7 +31,7 @@ def main():
     data = g.load_json(args.file)
     if not data or not isinstance(data.get("answers"), list):
         sys.exit(f"{args.file} is not an answers.json file from collect.html.")
-    brand = g.load_json(os.path.join(args.run, "brand.json"), {}) or {}
+    brand = g.load_brand(os.path.join(args.run, "brand.json")) or {}
     if brand.get("brand") and data.get("brand") and data["brand"] != brand["brand"]:
         sys.exit(f"{args.file} is for '{data['brand']}', but {args.run}/brand.json is for '{brand['brand']}'.")
     to = args.to or os.path.join(args.run, "answers")

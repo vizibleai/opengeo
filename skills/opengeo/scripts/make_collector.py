@@ -16,8 +16,10 @@ Claude isn't on the page by default: collect_claude.py asks it automatically. Wh
 """
 import argparse
 import datetime
+import hashlib
 import json
 import os
+import pathlib
 import shutil
 import sys
 
@@ -129,7 +131,9 @@ textarea{width:100%;min-height:90px;border:1px solid var(--strong);border-radius
 <script>
 const DATA = __DATA__;
 const T = DATA.text;
-const KEY = "opengeo:" + DATA.brand + ":" + DATA.created;
+// Saved answers follow the audit, not the day the page was built: rebuilding it (another engine,
+// a second day of collecting) keeps everything already pasted.
+const KEY = "opengeo:" + DATA.brand + ":" + DATA.run + ":" + DATA.round;
 let store = {};
 try { store = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { store = {}; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
@@ -253,9 +257,12 @@ def main():
                          "plus claude-app when the claude command isn't installed)")
     ap.add_argument("--samples", type=int, default=3, help="samples for questions marked * (close to buying)")
     ap.add_argument("--out", default="")
+    ap.add_argument("--round", default="answers",
+                    help="the answers folder this collection is for, e.g. answers-2027-01-15 for a rerun: "
+                         "answers pasted in the page are kept per round")
     args = ap.parse_args()
 
-    brand = g.load_json(os.path.join(args.run, "brand.json"))
+    brand = g.load_brand(os.path.join(args.run, "brand.json"))
     if not brand or not brand.get("brand"):
         sys.exit(f"{args.run}/brand.json is missing or has no 'brand'.")
     questions = load_questions(os.path.join(args.run, "questions.md"))
@@ -275,6 +282,9 @@ def main():
     data = {
         "brand": brand["brand"],
         "created": datetime.date.today().isoformat(),
+        # Which audit folder, as a short fingerprint: the page never shows the folder's path.
+        "run": hashlib.sha256(os.path.abspath(args.run).encode("utf-8")).hexdigest()[:12],
+        "round": args.round,
         "samples": max(1, args.samples),
         "engines": engines,
         "info": {e: {"name": ENGINES[e]["name"], "url": ENGINES[e]["url"], "prefill": ENGINES[e]["prefill"],
@@ -293,7 +303,7 @@ def main():
         fh.write(html)
     n = sum(max(1, args.samples) if q["buying"] else 1 for q in questions.values()) * len(engines)
     print(f"Saved {out}: {len(questions)} questions x {len(engines)} engines = {n} answers to collect.")
-    print(f"Open it in a browser: file://{os.path.abspath(out)}")
+    print(f"Open it in a browser: {pathlib.Path(out).resolve().as_uri()}")
 
 
 def _esc(text):

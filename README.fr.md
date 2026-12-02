@@ -25,7 +25,7 @@ Dans Claude Code :
 
 Puis demandez : **« fais un audit OpenGEO de example.com »**. L'agent vous demande une seule fois ce qu'il ne trouve pas sur votre site, vous montre les questions avant de collecter quoi que ce soit, et vous dit combien de temps prend chaque étape.
 
-Il vous faut Claude Code, Python 3 et un navigateur. Rien d'autre.
+Il vous faut Claude Code, Python 3.9 ou plus récent et un navigateur. Rien d'autre.
 
 ## Ce qu'il fait
 
@@ -66,7 +66,7 @@ claude plugin marketplace add vizibleai/opengeo
 claude plugin install opengeo@vizibleai
 ```
 
-Autres agents : clonez ce dépôt et indiquez à votre agent le fichier `skills/opengeo/SKILL.md`. Les scripts n'ont besoin que de Python 3.
+Autres agents : clonez ce dépôt et indiquez à votre agent le fichier `skills/opengeo/SKILL.md`. Les scripts n'ont besoin que de Python 3.9 ou plus récent.
 
 ## Où vont les résultats
 

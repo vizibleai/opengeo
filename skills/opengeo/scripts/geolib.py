@@ -4,11 +4,13 @@ Fetching pages, reading HTML the way an AI crawler sees it (no JavaScript),
 reading JSON-LD, and small text and domain helpers.
 """
 import base64
-import gzip
+import ipaddress
 import os
 import json
 import re
+import socket
 import ssl
+import sys
 import time
 import unicodedata
 import urllib.error
@@ -17,9 +19,18 @@ import zlib
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
 
+# A Windows console (cp1252) can't print every character of a page title or an answer: replace
+# those instead of crashing after half the work is done.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/132.0 Safari/537.36")
 _CTX = ssl.create_default_context()
+MAX_DECODED = 20_000_000  # bytes, after decompression
 
 
 # ---------------------------------------------------------------- fetching
@@ -53,6 +64,7 @@ def _fetch_once(url, ua, limit, timeout):
         resp = e
     except Exception as e:  # DNS, TLS, timeout, refused...
         out["error"] = f"{type(e).__name__}: {e}"[:300]
+        _certificate_hint(out["error"])
         return out
     try:
         out["status"] = resp.getcode() or 0
@@ -66,16 +78,29 @@ def _fetch_once(url, ua, limit, timeout):
     return out
 
 
+_HINTED = set()
+
+
+def _certificate_hint(error):
+    """Python from python.org on macOS ships without certificates: every https request then fails."""
+    if "CERTIFICATE_VERIFY_FAILED" in error and "cert" not in _HINTED:
+        _HINTED.add("cert")
+        print("Note: this Python can't check https certificates, so every page fails to load. On a Mac with "
+              "Python from python.org, run \"Install Certificates.command\" in its Applications folder, "
+              "then run this again.", file=sys.stderr)
+
+
 def _decode(raw, headers):
     enc = headers.get("content-encoding", "").lower()
     try:
+        # Capped, and tolerant of a body cut at the read limit: keeps what could be read.
         if "gzip" in enc or raw[:2] == b"\x1f\x8b":
-            raw = gzip.decompress(raw)
+            raw = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(raw, MAX_DECODED)
         elif "deflate" in enc:
             try:
-                raw = zlib.decompress(raw)
+                raw = zlib.decompressobj().decompress(raw, MAX_DECODED)
             except zlib.error:
-                raw = zlib.decompress(raw, -zlib.MAX_WBITS)
+                raw = zlib.decompressobj(-zlib.MAX_WBITS).decompress(raw, MAX_DECODED)
     except Exception:
         pass
     charset = "utf-8"
@@ -400,6 +425,54 @@ def load_json(path, default=None):
         return default
 
 
+def as_names(value):
+    """A list of non-empty names from a list or a single string ("Nordlys Coffee" is one alias)."""
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list):
+        return []
+    return [v.strip() for v in value if isinstance(v, str) and v.strip()]
+
+
+def load_brand(path):
+    """brand.json, tidied so every script reads it the same way, or None if it's missing or unusable.
+
+    aliases: always a list. competitors: always {name: {"domain": ..., "aliases": [...]}}, from
+    {name: domain}, {name: {...}} or a list of names or {"name": ..., "domain": ...} entries.
+    """
+    brand = load_json(path)
+    if not isinstance(brand, dict) or not isinstance(brand.get("brand"), str) or not brand["brand"].strip():
+        return None
+    brand["brand"] = brand["brand"].strip()
+    brand["aliases"] = as_names(brand.get("aliases"))
+    raw = brand.get("competitors") or {}
+    if isinstance(raw, list):
+        items = []
+        for entry in raw:
+            if isinstance(entry, str):
+                items.append((entry, {}))
+            elif isinstance(entry, dict) and isinstance(entry.get("name"), str):
+                items.append((entry["name"], entry))
+    elif isinstance(raw, dict):
+        items = list(raw.items())
+    else:
+        items = []
+    competitors = {}
+    for name, spec in items:
+        if not isinstance(name, str) or not name.strip():
+            continue
+        if isinstance(spec, str):
+            spec = {"domain": spec}
+        elif not isinstance(spec, dict):
+            spec = {}
+        domain = spec.get("domain") if isinstance(spec.get("domain"), str) else ""
+        competitors[name.strip()] = {"domain": domain.strip(), "aliases": as_names(spec.get("aliases"))}
+    brand["competitors"] = competitors
+    confused = brand.get("not_confused_with") or []
+    brand["not_confused_with"] = confused if isinstance(confused, list) else [confused]
+    return brand
+
+
 def save_json(path, data):
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=2)
@@ -457,6 +530,26 @@ def monogram(name, size=64):
 
 def html_escape(text):
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def is_public_url(url):
+    """True for an http(s) URL whose host resolves only to public addresses: never this computer
+    or its local network. Used for links read from other people's pages (icons)."""
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return False
+        infos = socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
+    except (OSError, ValueError, UnicodeError):
+        return False
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0].split("%", 1)[0])
+        except ValueError:
+            return False
+        if not ip.is_global:
+            return False
+    return bool(infos)
 
 
 def fetch_bytes(url, limit=300_000, timeout=15):
@@ -520,6 +613,8 @@ def site_logo(domain, cache_dir, base=None):
     for url in icon_candidates(res["text"] if res["status"] == 200 else "", res["url"] if res["status"] else home)[:4]:
         if base and not url.startswith(base):  # tests: keep everything on the local server
             url = base.rstrip("/") + urlparse(url).path
+        elif not base and not is_public_url(url):  # an icon link pointing at a private address
+            continue
         status, raw = fetch_bytes(url)
         mime = image_type(raw) if status == 200 and 0 < len(raw) <= 300_000 else ""
         if mime:

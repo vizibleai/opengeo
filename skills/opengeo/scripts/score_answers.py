@@ -15,6 +15,7 @@ corrections to "source_types_manual", and adds the numbers that depend on them.
 """
 import argparse
 import collections
+import json
 import datetime
 import os
 import re
@@ -98,8 +99,10 @@ def confusion_terms(brand):
         if isinstance(entry, str):
             terms.append(g.fold(entry))
             continue
-        terms += [g.fold(t) for t in entry.get("terms", []) if t]
-        if entry.get("domain"):
+        if not isinstance(entry, dict):
+            continue
+        terms += [g.fold(t) for t in g.as_names(entry.get("terms"))]
+        if isinstance(entry.get("domain"), str) and entry["domain"]:
             terms.append(g.fold(entry["domain"]))
     return terms
 
@@ -229,7 +232,7 @@ def main():
     args = ap.parse_args()
 
     run = args.run
-    brand = g.load_json(os.path.join(run, "brand.json"))
+    brand = g.load_brand(os.path.join(run, "brand.json"))
     if not brand or not brand.get("brand"):
         sys.exit(f"{run}/brand.json is missing or has no 'brand'.")
     questions = load_questions(os.path.join(run, "questions.md"))
@@ -300,12 +303,19 @@ def main():
     # Checks on what was filled in by hand
     warnings = []
     for key, row in rows.items():
-        if row["lost_because"] and row["lost_because"] not in LOST_REASONS:
-            warnings.append(f"{key}: lost_because '{row['lost_because']}' is not one of {sorted(LOST_REASONS)}")
-        if row["tone"] and row["tone"] not in TONES:
-            warnings.append(f"{key}: tone '{row['tone']}' is not one of {sorted(TONES)}")
-        if row["recommended"] is not None and not isinstance(row["recommended"], list):
-            warnings.append(f"{key}: recommended must be a list")
+        for field, allowed in (("lost_because", LOST_REASONS), ("tone", TONES)):
+            value = row[field]
+            if isinstance(value, list) and len(value) == 1:  # ["absent"] means "absent"
+                value = row[field] = value[0]
+            if value in (None, ""):
+                continue
+            if not isinstance(value, str) or value not in allowed:
+                warnings.append(f"{key}: {field} {json.dumps(value, ensure_ascii=False)} is not one of {sorted(allowed)}")
+                if not isinstance(value, str):  # kept when it's a typo to fix, dropped when it can't be counted
+                    row[field] = None
+        if row["recommended"] is not None and (not isinstance(row["recommended"], list)
+                                               or not all(isinstance(b, str) for b in row["recommended"])):
+            warnings.append(f"{key}: recommended must be a list of brand names")
             row["recommended"] = None
         if (isinstance(row["recommended"], list) and row["type"] != "branded"
                 and brand_name not in row["recommended"] and not row["lost_because"]):

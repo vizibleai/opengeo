@@ -12,6 +12,7 @@ import argparse
 import collections
 import glob
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -37,11 +38,12 @@ def states(results):
     return out
 
 
-def level(s):
-    """One comparable number per question: share of samples recommending (or naming) the brand."""
-    if s["filled"]:
-        return s["recommended"] / s["filled"], "recommended"
-    return s["mentioned"] / s["n"], "mentioned"
+def level(before, after):
+    """One comparable number per question, the same measure on both sides: the share of samples
+    recommending the brand when both runs have recommendations filled in, else naming it."""
+    if before["filled"] and after["filled"]:
+        return before["recommended"] / before["filled"], after["recommended"] / after["filled"], "recommended"
+    return before["mentioned"] / before["n"], after["mentioned"] / after["n"], "named"
 
 
 def totals(st, engine=None):
@@ -68,7 +70,11 @@ def main():
     args = ap.parse_args()
 
     before_path = args.before or os.path.join(args.run, "results.json")
-    after_path = args.after or (sorted(glob.glob(os.path.join(args.run, "results-answers-*.json"))) or [""])[-1]
+    # Only dated runs (results-answers-2027-01-15.json): a second country's answers, scored as
+    # results-answers-us.json, is another view of the same run, not a later one.
+    dated = [p for p in glob.glob(os.path.join(args.run, "results-answers-*.json"))
+             if re.fullmatch(r"results-answers-\d{4}-\d{2}-\d{2}\.json", os.path.basename(p))]
+    after_path = args.after or (sorted(dated) or [""])[-1]
     if not after_path:
         sys.exit("No later run found: collect into geo/answers-<date>/, score it with "
                  "score_answers.py geo --answers geo/answers-<date>, then run this again.")
@@ -107,11 +113,11 @@ def main():
 
     won, lost = [], []
     for key in common:
-        (lb, kind_b), (la, kind_a) = level(b[key]), level(a[key])
+        lb, la, kind = level(b[key], a[key])
         if la > lb:
-            won.append((key, lb, la, kind_a))
+            won.append((key, lb, la, kind))
         elif la < lb:
-            lost.append((key, lb, la, kind_a))
+            lost.append((key, lb, la, kind))
 
     def row(item):
         (engine, qid), lb, la, kind = item

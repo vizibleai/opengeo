@@ -4,11 +4,19 @@ Answers are the raw material. Collect them so they look like what a buyer sees: 
 
 ## Claude, automatically
 
+First see how many runs it will make, and ask the user before collecting:
+
+```bash
+python3 -I <this skill's folder>/scripts/collect_claude.py geo --plan
+```
+
+Each answer is one Claude run with web search: about 55 runs for 35 questions with 3 samples on the 10 closest to buying. They use the user's Claude plan (and its usage limits), or are billed to their API key if Claude Code runs on one. Say the number and this, and wait for a yes. Then:
+
 ```bash
 python3 -I <this skill's folder>/scripts/collect_claude.py geo
 ```
 
-Each question goes to a fresh `claude -p` run started in a new empty temporary folder, with web search and fetch allowed and nothing else: no skills, no MCP servers, no auto-memory, and none of the parent session's context. It uses the `claude` command the user already has; no key is needed. Questions marked `*` get 3 answers. Answers already saved are skipped: run it again to retry the ones that failed.
+Each question goes to a fresh `claude -p` run started in a new empty temporary folder. Web search and web fetch are the only tools that exist in the run, and anything else is refused without asking, so a page that tries to give it instructions can't make it touch the user's computer. It loads no skills, MCP servers, auto-memory, user settings, hooks or plugins, and none of the parent session's context. It uses the `claude` command the user already has; no key is needed. Questions marked `*` get 3 answers. Answers already saved are skipped: run it again to retry the ones that failed.
 
 **The probe.** Before collecting, the script asks Claude whether it knows who is asking. A user's personal memory, `~/.claude/CLAUDE.md`, skills or plugins can tell it the user's name and company; its answers would then be written for the brand's own team, not for a buyer. If the probe answer names the brand, collection stops and says why. Ask the user to remove what gives it away, or rerun with `--allow-known` and label the Claude column "knows the brand". The probe's answer is saved in `geo/notes/claude-probe.md`. Also read a few answers: one that talks to the user as the brand's team ("if you work at…") is biased, whatever the probe said.
 
@@ -52,5 +60,6 @@ For a rerun, collect into a dated folder so the first run stays untouched:
 
 ```bash
 python3 -I <this skill's folder>/scripts/collect_claude.py geo --to geo/answers-2027-01-15
+python3 -I <this skill's folder>/scripts/make_collector.py geo --round answers-2027-01-15
 python3 -I <this skill's folder>/scripts/import_answers.py geo answers.json --to geo/answers-2027-01-15
 ```
