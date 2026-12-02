@@ -108,7 +108,7 @@ Read `references/sources.md`. From the source map in `results.json`:
 
 1. **Where answers come from:** the most-cited domains and pages, grouped by type, per engine.
 2. **The mention gap:** the cited pages, lists, threads and videos that name competitors and not the brand. Search for more of them with the web search tool. Record who publishes each one and how to reach them.
-3. **Why their page wins:** for each lost question where a competitor's page was cited, score that page and the brand's closest page with `scripts/page_score.py` and compare them line by line. If the brand has no matching page, that is the finding.
+3. **Why their page wins:** for each lost question where a competitor's page was cited, compare that page with the brand's closest page: `scripts/page_score.py --compare <their URL> <our URL> --question "<the question>" --brand "<brand>"`. If the brand has no matching page, that is the finding.
 4. **The brand's profiles:** review sites, directories, marketplaces, maps, Wikipedia or Wikidata, LinkedIn, and the registries of its category. Do they describe the brand the same way, with current facts?
 
 Save to `geo/notes/sources.md`.
@@ -118,8 +118,8 @@ Save to `geo/notes/sources.md`.
 Read `references/site.md`. Run:
 
 ```bash
-python3 -I <this skill's folder>/scripts/site_check.py <domain> --crawl 40 --out geo/site.json
-python3 -I <this skill's folder>/scripts/page_score.py --from geo/site.json --out geo/pages.json
+python3 -I <this skill's folder>/scripts/site_check.py <domain> --brand "<brand>" --crawl 40 --out geo/site.json
+python3 -I <this skill's folder>/scripts/page_score.py --from geo/site.json --brand "<brand>" --out geo/pages.json
 ```
 
 `site_check.py` checks whether AI crawlers can reach the site (robots.txt, CDN blocking, pages that are empty without JavaScript, noindex, canonicals, sitemap, llms.txt) and whether the brand describes itself the same way in titles, descriptions, schema and llms.txt.

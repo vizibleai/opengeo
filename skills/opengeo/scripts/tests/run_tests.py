@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""OpenGEO script tests. Offline: the site checks run against a local server.
+
+Run: python3 -I skills/opengeo/scripts/tests/run_tests.py
+"""
+import datetime
+import functools
+import http.server
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS = os.path.dirname(HERE)
+FIXTURES = os.path.join(HERE, "fixtures")
+sys.path.insert(0, SCRIPTS)
+
+import geolib as g  # noqa: E402
+import page_score  # noqa: E402
+import site_check  # noqa: E402
+
+
+def run_script(name, *args):
+    proc = subprocess.run([sys.executable, "-I", os.path.join(SCRIPTS, name), *args],
+                          capture_output=True, text=True, timeout=120)
+    if proc.returncode != 0:
+        raise AssertionError(f"{name} failed:\n{proc.stdout}\n{proc.stderr}")
+    return proc.stdout
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+class TestGeolib(unittest.TestCase):
+    def test_name_regex_ignores_case_and_accents(self):
+        rx = g.name_regex("Café Lomi")
+        self.assertTrue(rx.search(g.fold("try CAFE LOMI today")))
+        self.assertTrue(rx.search(g.fold("Café-Lomi")))
+        self.assertFalse(g.name_regex("Nordlys").search(g.fold("Nordlysfest")))
+
+    def test_hosts(self):
+        self.assertEqual(g.host_of("https://www.Example.com/a"), "example.com")
+        self.assertTrue(g.owned_by("blog.example.com", "example.com"))
+        self.assertFalse(g.owned_by("notexample.com", "example.com"))
+
+    def test_page_reader_skips_navigation_and_keeps_article_header(self):
+        page = g.parse_page("<nav><h2>Menu</h2></nav><article><header><h1>Title</h1></header>"
+                            "<p>Body text here.</p></article><footer><h3>Legal</h3></footer>")
+        self.assertEqual(page.headings, [(1, "Title")])
+        self.assertIn("Body text here.", page.main_text)
+        self.assertNotIn("Menu", page.main_text)
+
+
+class TestRobots(unittest.TestCase):
+    def setUp(self):
+        text = ("User-agent: *\nDisallow: /private/\nAllow: /private/ok$\n\n"
+                "User-agent: GPTBot\nUser-agent: CCBot\nDisallow: /\n\n"
+                "User-agent: PerplexityBot\nDisallow: /blog/*.pdf\nDisallow:\n")
+        self.groups, _ = site_check.parse_robots(text)
+
+    def test_default_group(self):
+        self.assertTrue(site_check.is_allowed(self.groups, "ClaudeBot", "/"))
+        self.assertFalse(site_check.is_allowed(self.groups, "ClaudeBot", "/private/x"))
+        self.assertTrue(site_check.is_allowed(self.groups, "ClaudeBot", "/private/ok"))
+
+    def test_named_group_replaces_default(self):
+        self.assertFalse(site_check.is_allowed(self.groups, "GPTBot", "/"))
+        self.assertFalse(site_check.is_allowed(self.groups, "CCBot", "/anything"))
+        self.assertTrue(site_check.is_allowed(self.groups, "PerplexityBot", "/private/x"))
+
+    def test_wildcards(self):
+        self.assertFalse(site_check.is_allowed(self.groups, "PerplexityBot", "/blog/guide.pdf"))
+        self.assertTrue(site_check.is_allowed(self.groups, "PerplexityBot", "/blog/guide"))
+
+
+class TestPageScore(unittest.TestCase):
+    def score(self, *parts, **kw):
+        res = g.read_source(os.path.join(FIXTURES, *parts))
+        return page_score.score_page(res, today=datetime.date(2026, 12, 1), **kw)
+
+    def test_good_article_scores_high(self):
+        r = self.score("site", "blog", "choose-beans-moka-pot", "index.html", brand="Nordlys",
+                       question="how to choose coffee beans for a moka pot")
+        self.assertEqual(r["kind"], "article")
+        self.assertGreaterEqual(r["score"], 85, r["checks"])
+        checks = {c["id"]: c for c in r["checks"]}
+        for cid in ("answer_first", "sources", "freshness", "author", "schema", "lists_tables"):
+            self.assertTrue(checks[cid]["passed"], checks[cid])
+
+    def test_javascript_only_page_scores_low(self):
+        r = self.score("site", "app", "index.html")
+        self.assertLess(r["score"], 30)
+        text = {c["id"]: c for c in r["checks"]}["text"]
+        self.assertEqual(text["points"], 0)
+        self.assertIn("JavaScript", text["detail"])
+
+    def test_faq_schema_without_visible_questions(self):
+        r = self.score("pages", "faq-mismatch.html")
+        schema = {c["id"]: c for c in r["checks"]}["schema"]
+        self.assertFalse(schema["passed"])
+        self.assertIn("visible", schema["detail"])
+
+    def test_brand_check_on_a_page(self):
+        r = self.score("site", "pricing", "index.html", brand="Nordlys")
+        self.assertEqual(r["kind"], "page")
+        self.assertTrue({c["id"]: c for c in r["checks"]}["brand"]["passed"])
+        self.assertNotIn("sources", {c["id"] for c in r["checks"]})
+
+
+class TestSiteCheck(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        handler = functools.partial(Quiet, directory=os.path.join(FIXTURES, "site"))
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.tmp = tempfile.mkdtemp()
+        out = os.path.join(cls.tmp, "site.json")
+        run_script("site_check.py", "nordlys.coffee", "--brand", "Nordlys", "--crawl", "10", "--out", out,
+                   "--base-url", f"http://127.0.0.1:{cls.server.server_address[1]}")
+        with open(out, encoding="utf-8") as fh:
+            cls.result = json.load(fh)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        shutil.rmtree(cls.tmp)
+
+    def problems(self, needle):
+        return [p for p in self.result["problems"] if needle in p["what"]]
+
+    def test_robots(self):
+        agents = self.result["robots_txt"]["agents"]
+        self.assertIn("/blog/choose-beans-moka-pot/", agents["PerplexityBot"]["blocked_paths"])
+        self.assertEqual(agents["OAI-SearchBot"]["blocked_paths"], [])
+        self.assertIn("GPTBot", self.result["robots_txt"]["training_blocked"])
+        self.assertTrue(self.problems("PerplexityBot"))
+        self.assertFalse(self.problems("GPTBot"), "blocking a training bot is a choice, not a problem")
+
+    def test_sitemap_llms_pricing(self):
+        self.assertEqual(self.result["sitemap"]["urls"], 6)
+        self.assertTrue(self.result["llms_txt"]["present"])
+        self.assertTrue(self.result["llms_txt"]["has_summary"])
+        self.assertIn("€9.50", self.result["pricing"]["prices_as_text"])
+
+    def test_crawl_finds_broken_and_javascript_pages(self):
+        self.assertTrue(self.problems("answers 404"))
+        self.assertTrue(self.problems("without JavaScript"))
+
+    def test_brand_consistency(self):
+        brand = self.result["brand"]
+        self.assertIn("Nordlys roasts specialty coffee", brand["descriptions"]["llms.txt summary"])
+        self.assertTrue(any("sameAs" in gap for gap in brand["gaps"]))
+
+
+class TestScoreAnswers(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.run_dir = os.path.join(self.tmp, "geo")
+        shutil.copytree(os.path.join(FIXTURES, "audit"), self.run_dir)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def results(self):
+        run_script("score_answers.py", self.run_dir)
+        with open(os.path.join(self.run_dir, "results.json"), encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def test_names_order_citations_and_confusion(self):
+        r = self.results()
+        a = r["answers"]["chatgpt/q01"]
+        self.assertEqual(a["named"], ["Café Lomi", "Nordlys", "Terres de Café"])
+        self.assertTrue(a["cites_brand"])
+        self.assertTrue(a["buying"])
+        hosts = {g.host_of(u) for u in a["cited_urls"]}
+        self.assertTrue({"cafelomi.com", "reddit.com", "youtube.com", "lesmeilleurscafes.fr"} <= hosts, hosts)
+        self.assertEqual(r["source_types"]["reddit.com"], "forum")
+        self.assertEqual(r["source_types"]["youtube.com"], "video")
+        self.assertEqual(r["source_types"]["cafelomi.com"], "competitor")
+        self.assertEqual(r["source_types"]["lesmeilleurscafes.fr"], "list")
+        self.assertEqual(r["source_types"]["trustpilot.com"], "review")
+
+    def test_link_is_a_citation_not_a_mention(self):
+        a = self.results()["answers"]["claude/q03"]
+        self.assertTrue(a["cites_brand"])
+        self.assertFalse(a["brand_named"])
+        self.assertTrue(a["cited_not_named"])
+
+    def test_samples_and_branded_answers(self):
+        r = self.results()
+        self.assertIn("chatgpt/q01-2", r["answers"])
+        self.assertEqual(r["summary"]["samples"]["chatgpt/q01"]["samples"], 2)
+        self.assertEqual(r["summary"]["all"]["answers"], 4)  # b01 is left out of the score
+
+    def test_hand_filled_fields_are_kept(self):
+        r = self.results()
+        r["answers"]["chatgpt/q01"]["recommended"] = ["Café Lomi", "Nordlys"]
+        r["answers"]["chatgpt/q02"]["recommended"] = ["Brûlerie X", "Brûlerie X2"]
+        r["answers"]["chatgpt/q02"]["lost_because"] = "absent"
+        r["answers"]["chatgpt/q01-2"]["recommended"] = ["Brûlerie X"]
+        r["answers"]["chatgpt/q01-2"]["lost_because"] = "absent"
+        r["source_types_manual"] = {"lesmeilleurscafes.fr": "news"}
+        with open(os.path.join(self.run_dir, "results.json"), "w", encoding="utf-8") as fh:
+            json.dump(r, fh)
+        r = self.results()
+        self.assertEqual(r["answers"]["chatgpt/q01"]["recommended"], ["Café Lomi", "Nordlys"])
+        self.assertEqual(r["source_types"]["lesmeilleurscafes.fr"], "news")
+        s = r["summary"]["all"]
+        self.assertEqual(s["recommended"], 1)
+        self.assertEqual(s["recommended_filled"], 3)
+        self.assertEqual(s["untracked_recommended"], {"Brûlerie X": 2})
+        self.assertEqual(r["summary"]["samples"]["chatgpt/q01"]["recommended"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
