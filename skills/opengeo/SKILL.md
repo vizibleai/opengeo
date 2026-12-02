@@ -80,7 +80,7 @@ Show the list to the user and let them cut, edit or add before anything is colle
 
 Read `references/collect.md`. In short:
 
-- **Claude, automatically.** Each question goes to a fresh Claude run started from an empty folder, so it knows nothing about the brand or the user. Run it yourself.
+- **Claude, automatically.** `scripts/collect_claude.py geo` sends each question to a fresh Claude run started from an empty folder, so it knows nothing about the brand or the user. Run it yourself.
 - **ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode and AI Overviews, in one page.** Build `geo/collect.html` with `scripts/make_collector.py geo`. The user opens it in their browser: one click opens a question in an engine, already typed, in a private or temporary chat where the engine offers one; one paste saves the answer. At the end, one click downloads `answers.json`, and `scripts/import_answers.py geo answers.json` files every answer in the right place.
 - **Samples.** Answers change from one run to the next. For the 10 questions closest to buying, collect 3 answers per engine.
 
