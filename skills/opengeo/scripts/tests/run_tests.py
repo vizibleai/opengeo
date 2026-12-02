@@ -220,5 +220,104 @@ class TestScoreAnswers(unittest.TestCase):
         self.assertEqual(r["summary"]["samples"]["chatgpt/q01"]["recommended"], 1)
 
 
+class TestCollectionAndImport(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.run_dir = os.path.join(self.tmp, "geo")
+        shutil.copytree(os.path.join(FIXTURES, "audit"), self.run_dir)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_collection_page(self):
+        run_script("make_collector.py", self.run_dir, "--engines", "chatgpt,gemini,aioverview")
+        with open(os.path.join(self.run_dir, "collect.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        data = json.loads(page.split("const DATA = ", 1)[1].split(";\nconst T", 1)[0])
+        self.assertEqual(data["engines"], ["chatgpt", "gemini", "aioverview"])
+        self.assertEqual([q["id"] for q in data["questions"]], ["q01", "q02", "q03", "b01"])
+        self.assertTrue(data["questions"][0]["buying"])
+        self.assertIn("temporary-chat=true", data["info"]["chatgpt"]["url"])
+        self.assertFalse(data["info"]["gemini"]["prefill"])
+        self.assertTrue(data["info"]["aioverview"]["none_option"])
+        self.assertNotIn("<script src", page)
+
+    def test_import_then_score(self):
+        exported = {"brand": "Nordlys", "answers": [
+            {"engine": "perplexity", "id": "q02", "sample": 1, "text": "Try [Nordlys](https://nordlys.coffee/)."},
+            {"engine": "perplexity", "id": "q01", "sample": 2, "text": "Café Lomi is popular."},
+            {"engine": "aioverview", "id": "q03", "sample": 1, "text": "", "no_answer": True},
+            {"engine": "perplexity", "id": "../x", "sample": 1, "text": "bad id"}]}
+        path = os.path.join(self.tmp, "answers.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(exported, fh)
+        out = run_script("import_answers.py", self.run_dir, path)
+        self.assertIn("3 answers written", out)
+        self.assertTrue(os.path.exists(os.path.join(self.run_dir, "answers", "perplexity", "q01-2.md")))
+        self.assertIn("0 answers written", run_script("import_answers.py", self.run_dir, path))
+        self.assertIn("3 already there", run_script("import_answers.py", self.run_dir, path))
+        with open(os.path.join(self.run_dir, "answers", "perplexity", "q02.md"), "w", encoding="utf-8") as fh:
+            fh.write("edited by hand\n")
+        self.assertIn("1 kept", run_script("import_answers.py", self.run_dir, path))
+        self.assertIn("1 answers written", run_script("import_answers.py", self.run_dir, path, "--force"))
+        run_script("score_answers.py", self.run_dir)
+        with open(os.path.join(self.run_dir, "results.json"), encoding="utf-8") as fh:
+            r = json.load(fh)
+        self.assertEqual(r["no_answer_shown"], {"aioverview": 1})
+        self.assertTrue(r["answers"]["perplexity/q02"]["brand_named"])
+
+    def test_wrong_brand_is_refused(self):
+        path = os.path.join(self.tmp, "answers.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"brand": "Someone Else", "answers": []}, fh)
+        proc = subprocess.run([sys.executable, "-I", os.path.join(SCRIPTS, "import_answers.py"), self.run_dir, path],
+                              capture_output=True, text=True)
+        self.assertNotEqual(proc.returncode, 0)
+
+    def test_collect_claude_without_claude(self):
+        proc = subprocess.run([sys.executable, "-I", os.path.join(SCRIPTS, "collect_claude.py"), self.run_dir],
+                              capture_output=True, text=True, env={"PATH": self.tmp})
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("claude", proc.stderr)
+
+
+class TestCompareAndReport(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.run_dir = os.path.join(self.tmp, "geo")
+        shutil.copytree(os.path.join(FIXTURES, "audit"), self.run_dir)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_compare_runs(self):
+        run_script("score_answers.py", self.run_dir)
+        later = os.path.join(self.run_dir, "answers-2027-01-15")
+        shutil.copytree(os.path.join(self.run_dir, "answers"), later)
+        with open(os.path.join(later, "chatgpt", "q02.md"), "w", encoding="utf-8") as fh:
+            fh.write("Nordlys in Lyon sells great espresso beans: https://www.youtube.com/watch?v=new\n")
+        run_script("score_answers.py", self.run_dir, "--answers", later)
+        out = run_script("compare_runs.py", self.run_dir)
+        self.assertIn("Questions won or improved (1)", out)
+        self.assertIn("where to buy good coffee beans", out)
+        self.assertIn("Questions lost or worse (0)", out)
+
+    def test_report(self):
+        run_script("score_answers.py", self.run_dir)
+        with open(os.path.join(self.run_dir, "report.md"), "w", encoding="utf-8") as fh:
+            fh.write("# GEO audit · Nordlys\n\n**Verdict:** named in 1 of 4 answers.\n\n## Fix list\n\n"
+                     "1. Get listed on [the list](https://lesmeilleurscafes.fr/top-10).\n2. Second fix.\n\n"
+                     "| a | b |\n|---|---|\n| 1 | 2 |\n\n> This is an ad. <script>alert(1)</script>\n")
+        run_script("build_report.py", self.run_dir)
+        with open(os.path.join(self.run_dir, "report.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertIn("<h1>GEO audit · Nordlys</h1>", page)
+        self.assertIn("<svg", page)
+        self.assertIn('<a href="https://lesmeilleurscafes.fr/top-10">the list</a>', page)
+        self.assertIn("<table>", page)
+        self.assertIn("&lt;script&gt;", page)
+        self.assertNotIn("<script", page)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

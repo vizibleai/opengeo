@@ -1,0 +1,57 @@
+# Collecting the answers
+
+Answers are the raw material. Collect them so they look like what a buyer sees: in the consumer apps, not through an API, without the user's own history or memory leaking in.
+
+## Claude, automatically
+
+```bash
+python3 -I <this skill's folder>/scripts/collect_claude.py geo
+```
+
+Each question goes to a fresh `claude -p` run started in a new empty temporary folder, with web search and fetch allowed, so no project file or project instruction reaches it. It uses the `claude` command the user already has; no key is needed. Questions marked `*` get 3 answers. Answers already saved are skipped: run it again to retry the ones that failed.
+
+Two limits to state in the report:
+
+- This is Claude Code with web search, close to but not the same as the claude.ai app. Label the column "Claude (Claude Code + web search)". To compare with the app, add the `claude-app` engine to the collection page for 5 questions.
+- The user's own `~/.claude/CLAUDE.md` loads in every folder. The script warns when it names the brand; then label the Claude answers "may know the brand".
+
+If the `claude` command isn't available, skip this and add `claude-app` to the collection page. Never answer the questions yourself: you already know the brand, so your answers measure nothing.
+
+## The other engines: the collection page
+
+```bash
+python3 -I <this skill's folder>/scripts/make_collector.py geo
+```
+
+It writes `geo/collect.html`. Tell the user to open it in their usual browser (double-click the file, or the `file://` link the script prints). Default engines: ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode, AI Overviews. Change them with `--engines` (also available: `claude-app`, `mistral` for Le Chat). For a market where one engine dominates, keep that one first.
+
+How it works, for each question and engine:
+
+1. **One click** copies the question and opens the engine in a new tab. ChatGPT, Perplexity, Google AI Mode, AI Overviews and the Claude app open with the question already typed (ChatGPT in a temporary chat with web search). Gemini, Copilot and Le Chat open empty: paste the question with Ctrl+V / Cmd+V.
+2. **Wait for the full answer**, then copy it: the engine's own copy button is best. Selecting the answer and copying it works too: the page keeps the links of the sources when it is pasted.
+3. **Paste it in the box.** It's saved at once, in the browser; closing the tab loses nothing.
+4. For **AI Overviews**, copy only the AI Overview at the top of Google's results. If Google shows none, tick "No answer shown": how often Google shows one is a finding too.
+
+When done, or to stop for now, the user clicks **Download answers.json** and gives you the file:
+
+```bash
+python3 -I <this skill's folder>/scripts/import_answers.py geo ~/Downloads/answers.json
+```
+
+It writes every answer into `geo/answers/<engine>/<id>.md`. It never overwrites an existing answer that differs, unless `--force` is given.
+
+## Keeping answers honest
+
+- **Private or temporary chats.** The page tells the user how for each engine. Logged-in answers with memory on are the user's answers, not a buyer's.
+- **One country.** Collect from the market's country. If the brand sells in several, collect 5 questions from a second country (a colleague there, or a VPN) into `geo/answers-<country>/`, and report them apart.
+- **Samples.** Questions marked `*` (the 10 closest to buying) get 3 answers per engine, each in a new chat. Report them as "2 of 3", and call out questions where samples disagree.
+- **Time.** About 15 minutes per engine for 35 questions with the page, more with samples. Say it plainly before starting. If the user only does some engines, carry on: every number then says which engines it covers.
+
+## Reruns
+
+For a rerun, collect into a dated folder so the first run stays untouched:
+
+```bash
+python3 -I <this skill's folder>/scripts/collect_claude.py geo --to geo/answers-2027-01-15
+python3 -I <this skill's folder>/scripts/import_answers.py geo answers.json --to geo/answers-2027-01-15
+```

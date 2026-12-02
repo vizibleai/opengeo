@@ -23,6 +23,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geolib as g  # noqa: E402
 
+NO_ANSWER = "[no answer shown]"
 HAND_FIELDS = ("recommended", "tone", "tone_quote", "lost_because", "notes")
 LOST_REASONS = {"open_ground", "absent", "cited_not_picked", "named_not_picked", "wrong_facts", "bad_tone"}
 TONES = {"positive", "neutral", "negative"}
@@ -246,11 +247,14 @@ def main():
     skip = confusion_terms(brand)
     tracked_folded = {g.fold(n) for i in info.values() for n in i["names"]}
 
-    rows, unknown = {}, []
+    rows, unknown, no_answer = {}, [], collections.Counter()
     for engine, qid, sample, text in read_answers(answers_dir):
         q = questions.get(qid)
         if not q:
             unknown.append(f"{engine}/{qid}")
+            continue
+        if text.strip() == NO_ANSWER:  # the engine showed no answer (common for AI Overviews)
+            no_answer[engine] += 1
             continue
         folded = g.fold(URL_RE.sub(" ", text))  # a name inside a link is a citation, not a mention
         positions = {}
@@ -340,6 +344,7 @@ def main():
         },
         "source_types": types,
         "source_types_manual": manual_types,
+        "no_answer_shown": dict(no_answer),
         "warnings": warnings,
         "answers": rows,
     }
@@ -374,6 +379,8 @@ def main():
     cnn = [k for k, r in rows.items() if r["cited_not_named"]]
     if cnn:
         print(f"Cited without being named: {', '.join(cnn)}")
+    if no_answer:
+        print("No answer shown (left out of every rate): " + ", ".join(f"{e} {n}" for e, n in no_answer.items()))
     if unknown:
         print(f"\nIgnored (id not in questions.md): {', '.join(unknown)}")
     todo = sum(1 for r in row_list if r["type"] != "branded" and r["recommended"] is None)
