@@ -319,5 +319,70 @@ class TestCompareAndReport(unittest.TestCase):
         self.assertNotIn("<script", page)
 
 
+
+class TestMakeFixes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        handler = functools.partial(Quiet, directory=os.path.join(FIXTURES, "site"))
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{cls.server.server_address[1]}"
+        cls.tmp = tempfile.mkdtemp()
+        cls.run_dir = os.path.join(cls.tmp, "geo")
+        shutil.copytree(os.path.join(FIXTURES, "audit"), cls.run_dir)
+        with open(os.path.join(cls.run_dir, "answers", "claude", "q02.md"), "w", encoding="utf-8") as fh:
+            fh.write("See https://nordlys.coffee/blog/old-moka-pot-guide/ for beans.\n")
+        run_script("site_check.py", "nordlys.coffee", "--brand", "Nordlys", "--crawl", "10", "--base-url", base,
+                   "--out", os.path.join(cls.run_dir, "site.json"))
+        run_script("score_answers.py", cls.run_dir)
+        cls.output = run_script("make_fixes.py", cls.run_dir, "--base-url", base)
+        cls.out = os.path.join(cls.run_dir, "fixes", "technical")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        shutil.rmtree(cls.tmp)
+
+    def read(self, name):
+        with open(os.path.join(self.out, name), encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_robots_unblocks_search_crawlers_only(self):
+        groups, sitemaps = site_check.parse_robots(self.read("robots.txt"))
+        self.assertTrue(site_check.is_allowed(groups, "PerplexityBot", "/blog/choose-beans-moka-pot/"))
+        self.assertFalse(site_check.is_allowed(groups, "GPTBot", "/"), "training bots stay as they were")
+        self.assertTrue(site_check.is_allowed(groups, "OAI-SearchBot", "/"))
+        self.assertEqual(sitemaps, ["https://nordlys.coffee/sitemap.xml"])
+
+    def test_schema_for_an_online_store(self):
+        schema = json.loads(self.read("schema.json"))
+        types = [t for node in schema["@graph"] for t in g.as_list(node["@type"])]
+        self.assertIn("OnlineStore", types)
+        self.assertIn("Product", types)
+        org = schema["@graph"][0]
+        self.assertEqual(org["name"], "Nordlys")
+        self.assertTrue(any("TODO" in x for x in org["sameAs"]))
+
+    def test_redirects_for_broken_cited_pages(self):
+        rows = self.read("redirects.csv").splitlines()
+        self.assertEqual(rows[0], "cited_url,status,redirect_to")
+        self.assertIn("https://nordlys.coffee/blog/old-moka-pot-guide/,404,", rows[1])
+        self.assertTrue(rows[1].endswith("/blog/choose-beans-moka-pot/"), rows[1])
+        self.assertEqual(len(rows), 2, "live cited pages are not listed")
+
+    def test_no_llms_draft_when_llms_is_fine(self):
+        self.assertFalse(os.path.exists(os.path.join(self.out, "llms.txt")))
+        self.assertIn("robots.txt", self.read("README.md"))
+
+    def test_llms_draft(self):
+        import make_fixes
+        site = {"homepage": {"url": "https://nordlys.coffee/", "title": "Nordlys"},
+                "crawl": [{"url": "https://nordlys.coffee/pricing/", "status": 200, "title": "Prices"}]}
+        text = make_fixes.make_llms({"brand": "Nordlys", "description": "Nordlys roasts coffee in Lyon."}, site)
+        self.assertTrue(text.startswith("# Nordlys\n\n> Nordlys roasts coffee in Lyon."))
+        self.assertIn("[Prices](https://nordlys.coffee/pricing/)", text)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
