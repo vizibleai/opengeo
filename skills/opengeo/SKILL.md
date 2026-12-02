@@ -57,8 +57,8 @@ Read the homepage, pricing page, about page and main product or service pages, t
   "type": "ecommerce",
   "location": "Lyon",
   "competitors": {
-    "Café Lomi": "cafelomi.com",
-    "Terres de Café": {"domain": "terresdecafe.com", "aliases": ["Terres de Cafe"]}
+    "Café Brasero": "cafebrasero.coffee",
+    "Maison Torréfia": {"domain": "torrefia.coffee", "aliases": ["Maison Torrefia"]}
   },
   "not_confused_with": [{"name": "Nordlys Festival", "terms": ["festival", "concert"]}]
 }
@@ -81,7 +81,7 @@ Show the list to the user and let them cut, edit or add before anything is colle
 
 Read `references/collect.md`. In short:
 
-- **Claude, automatically.** `scripts/collect_claude.py geo` sends each question to a fresh Claude run started from an empty folder, so it knows nothing about the brand or the user. Run it yourself.
+- **Claude, automatically.** `scripts/collect_claude.py geo` sends each question to a fresh Claude run started from an empty folder, so it knows nothing about the brand or the user, and can only search the web. It uses the user's Claude plan: run it with `--plan` first, tell the user how many runs it will make, and start once they agree.
 - **ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode and AI Overviews, in one page.** Build `geo/collect.html` with `scripts/make_collector.py geo`. The user opens it in their browser: one click opens a question in an engine, already typed, in a private or temporary chat where the engine offers one; one paste saves the answer. At the end, one click downloads `answers.json`, and `scripts/import_answers.py geo answers.json` files every answer in the right place.
 - **Samples.** Answers change from one run to the next. For the 10 questions closest to buying, collect 3 answers per engine.
 

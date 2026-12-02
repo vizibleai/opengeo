@@ -4,16 +4,13 @@
 
 OpenGEO is a free, open-source (MIT) Claude Code plugin made by Vizible AI: one skill that runs a full GEO audit of a brand, plus the scripts it uses and a knowledge base. It is a public showcase for Vizible AI. The paid product lives in a separate, private repository (`vizibleai/vizible`) and none of its code goes here.
 
-## Who works here
+## Who maintains it
 
-- **Louis (CEO, non-technical) is alone on the project** and works only with Claude Code.
-- **Talk to him in simple French, without jargon.** Say why in one sentence first, then what he has to do.
-- **When he has to act, one step at a time,** with copy-paste commands, one `bash` block per command. He often runs everything pasted at once, so never include a command that must not run yet.
-- **Before writing non-trivial code, validate the plan with him.** He clicks every merge himself.
+OpenGEO is maintained by Vizible AI. Louis, founder and CEO of Vizible AI, owns the repository and reviews every merge. Contributions are welcome through pull requests.
 
 ## Git
 
-Never run `git add`, `git commit` or `git push` without Louis's explicit go. Propose the command, listing files explicitly (never `git add -A` or `git add .`). Work on a branch and open a pull request; never push to `main`.
+Work on a branch and open a pull request against `main`; never push to `main` directly. Keep each pull request to one change, explain why in its description, and make sure the tests pass.
 
 ## Hard rules (always)
 

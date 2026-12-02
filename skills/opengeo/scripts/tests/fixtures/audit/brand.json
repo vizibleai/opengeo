@@ -7,8 +7,8 @@
   "language": "en",
   "type": "ecommerce",
   "competitors": {
-    "Café Lomi": "cafelomi.com",
-    "Terres de Café": {"domain": "terresdecafe.com", "aliases": ["Terres de Cafe"]}
+    "Café Brasero": "cafebrasero.coffee",
+    "Maison Torréfia": {"domain": "torrefia.coffee", "aliases": ["Maison Torrefia"]}
   },
   "not_confused_with": [{"name": "Nordlys Festival", "terms": ["festival", "concert"]}]
 }

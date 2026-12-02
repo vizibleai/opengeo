@@ -32,7 +32,7 @@ For each lost question where an answer cited a competitor's own page:
 python3 -I <this skill's folder>/scripts/page_score.py --compare <their page> <our closest page> --question "<the question>" --brand "<brand>"
 ```
 
-Then read both pages and write one line per question: "Café Lomi wins q07 because its 'office coffee subscription' page answers the question in its first sentence and lists prices per kilo; we only have a general subscription page."
+Then read both pages and write one line per question: "Café Brasero wins q07 because its 'office coffee subscription' page answers the question in its first sentence and lists prices per kilo; we only have a general subscription page."
 
 If the brand has no page about that question, write that down. It's usually the finding, and the fix is a page.
 

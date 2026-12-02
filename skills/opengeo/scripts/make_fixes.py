@@ -15,6 +15,7 @@ Nothing is published. Every file is a draft for the user to check; values the sc
 know are marked TODO.
 """
 import argparse
+import csv
 import difflib
 import json
 import os
@@ -37,41 +38,79 @@ SCHEMA_BY_TYPE = {
 
 # ---------------------------------------------------------------- robots.txt
 
+def robots_groups(lines):
+    """[(agents, user-agent line indexes, rule line indexes)] for each group of a robots.txt, by line."""
+    groups, current, last_was_agent = [], None, False
+    for i, line in enumerate(lines):
+        bare = line.split("#", 1)[0].strip()
+        if ":" not in bare:
+            continue
+        key, value = (part.strip() for part in bare.split(":", 1))
+        key = key.lower()
+        if key == "user-agent":
+            if current is None or not last_was_agent:
+                current = ([], [], [])
+                groups.append(current)
+            current[0].append(value.lower())
+            current[1].append(i)
+            last_was_agent = True
+        elif key == "sitemap":
+            continue  # applies to the whole file, not to a group
+        elif current is not None:
+            current[2].append(i)
+            last_was_agent = False
+    return groups
+
+
 def fix_robots(text, blocked_agents, key_paths, sitemap_url):
-    """Returns (new robots.txt, list of changes). Only search, user and grounding agents are unblocked."""
-    groups, sitemaps = sc.parse_robots(text)
-    changes = []
-    star_rules = [r for agents, rules in groups if "*" in agents for r in rules]
+    """Returns (new robots.txt, list of changes). Only search, user and grounding agents are unblocked.
+
+    The file is edited, not rewritten: every other line, comment and directive (Crawl-delay,
+    Content-Signal, Host...) stays as it was. A group that only served a blocked agent is turned into
+    comments, and the agent gets a group of its own at the end.
+    """
+    lines = (text or "").splitlines()
+    groups = robots_groups(lines)
+    parsed, sitemaps = sc.parse_robots(text)
+    star_rules = [r for agents, rules in parsed if "*" in agents for r in rules]
+    # Directives other than Allow and Disallow in the * group (Content-Signal, Crawl-delay...) are
+    # copied into each new group, so the agent keeps the same terms as everyone else.
+    star_extra = [lines[i].strip() for agents, _, rule_lines in groups if "*" in agents for i in rule_lines
+                  if lines[i].split(":", 1)[0].strip().lower() not in ("allow", "disallow")]
+    canonical = {a.lower(): a for a in sc.AI_AGENTS}
+    changes, commented, added = [], set(), []
     for agent in blocked_agents:
         low = agent.lower()
-        named = [i for i, (agents, _) in enumerate(groups) if low in agents]
-        # Give the agent the same rules as everyone else, minus any rule that blocks a key page.
+        named = [grp for grp in groups if low in grp[0]]
+        for agents, agent_lines, rule_lines in named:
+            if all(a == low for a in agents):
+                commented.update(agent_lines + rule_lines)
+            else:
+                commented.update(i for i, a in zip(agent_lines, agents) if a == low)
+        # The same rules as everyone else, minus any rule that blocks a key page.
         keep = [(allow, p) for allow, p in star_rules
                 if allow or not any(sc._pattern_regex(p).match(k) for k in key_paths if p)]
         if named:
-            for i in named:
-                groups[i] = ([a for a in groups[i][0] if a != low], groups[i][1])
-            changes.append(f"{agent}: had its own rules blocking key pages; now follows the same rules as other crawlers.")
+            changes.append(f"{agent}: had its own rules blocking key pages; now follows the same rules as other "
+                           "crawlers (its old lines are kept as comments).")
         else:
             changes.append(f"{agent}: the rules for all crawlers (*) blocked key pages; {agent} now gets its own group "
                            "that keeps your other rules but allows those pages.")
-        groups.append(([low], keep or [(True, "/")]))
-    groups = [(agents, rules) for agents, rules in groups if agents]
+        added += ["", f"# Added by OpenGEO: lets {canonical.get(low, agent)} read your key pages.",
+                  f"User-agent: {canonical.get(low, agent)}"]
+        added += [f"{'Allow' if allow else 'Disallow'}: {pattern}" for allow, pattern in keep or [(True, "/")]]
+        added += star_extra
+    out = [("# " + line if i in commented and line.strip() else line) for i, line in enumerate(lines)]
+    if commented:
+        out = ["# Reviewed with OpenGEO: lines starting with \"# \" below were turned off. Check every change "
+               "before publishing.", ""] + out
+    else:
+        out = ["# Reviewed with OpenGEO. Check every change before publishing.", ""] + out
+    out += added
     if sitemap_url and not sitemaps:
-        sitemaps.append(sitemap_url)
+        out += ["", f"Sitemap: {sitemap_url}"]
         changes.append(f"Added the sitemap: {sitemap_url}")
-
-    canonical = {a.lower(): a for a in sc.AI_AGENTS}
-    lines = ["# Reviewed with OpenGEO. Check every change before publishing.", ""]
-    for agents, rules in groups:
-        for a in agents:
-            lines.append(f"User-agent: {canonical.get(a, a) if a != '*' else '*'}")
-        for allow, pattern in rules or [(False, "")]:
-            lines.append(f"{'Allow' if allow else 'Disallow'}: {pattern}")
-        lines.append("")
-    for s in sitemaps:
-        lines.append(f"Sitemap: {s}")
-    return "\n".join(lines).rstrip() + "\n", changes
+    return "\n".join(out).rstrip() + "\n", changes
 
 
 # ---------------------------------------------------------------- llms.txt
@@ -164,12 +203,12 @@ def broken_citations(brand, results, site, base, rewrite):
     live_paths = [urlparse(u).path for u in live]
     out = []
     for url in urls[:60]:
-        res = g.fetch(rewrite(url), tries=1)
-        if res["status"] in (404, 410) or res["status"] == 0:
+        res = g.fetch(rewrite(url), tries=2)
+        if res["status"] in (404, 410):  # a network error (status 0) proves nothing about the page
             path = urlparse(url).path
             match = difflib.get_close_matches(path, live_paths, n=1, cutoff=0.3)
             target = live[live_paths.index(match[0])] if match else base + "/"
-            out.append((url, res["status"] or res["error"][:40], target))
+            out.append((url, res["status"], target))
     return out
 
 
@@ -180,7 +219,7 @@ def main():
     ap.add_argument("--base-url", default="", help=argparse.SUPPRESS)  # tests
     args = ap.parse_args()
 
-    brand = g.load_json(os.path.join(args.run, "brand.json"))
+    brand = g.load_brand(os.path.join(args.run, "brand.json"))
     site = g.load_json(os.path.join(args.run, "site.json"))
     if not brand or not site:
         sys.exit(f"Needs {args.run}/brand.json and {args.run}/site.json: run site_check.py first.")
@@ -196,7 +235,10 @@ def main():
 
     # robots.txt
     agents = site.get("robots_txt", {}).get("agents", {})
-    blocked = [a for a, v in agents.items() if v.get("blocked_paths") and v.get("role") in ("search", "user", "grounding")]
+    # Google-Extended covers Gemini's training as well as its answers: unblocking it is the user's call.
+    blocked = [a for a, v in agents.items() if v.get("blocked_paths") and v.get("role") in ("search", "user", "grounding")
+               and a != "Google-Extended"]
+    extended_blocked = bool((agents.get("Google-Extended") or {}).get("blocked_paths"))
     if blocked:
         current = g.fetch(base + "/robots.txt")
         text = current["text"] if current["status"] == 200 else ""
@@ -211,6 +253,12 @@ def main():
         training = site["robots_txt"].get("training_blocked", [])
         if training:
             readme += [f"Still blocked (training only): {', '.join(training)}.", ""]
+    if extended_blocked:
+        if "robots.txt" not in made:
+            readme += ["## robots.txt", ""]
+        readme += ["Google-Extended is blocked. It controls both whether Gemini trains on your pages and whether "
+                   "Gemini apps use them in answers, so it stays as it is: unblock it yourself if being in Gemini's "
+                   "answers matters more to you than keeping your pages out of its training.", ""]
 
     # llms.txt
     llms = site.get("llms_txt", {})
@@ -244,10 +292,10 @@ def main():
     # redirects
     broken = broken_citations(brand, results, site, base, rewrite)
     if broken:
-        with open(os.path.join(out, "redirects.csv"), "w", encoding="utf-8") as fh:
-            fh.write("cited_url,status,redirect_to\n")
-            for url, status, target in broken:
-                fh.write(f"{url},{status},{target}\n")
+        with open(os.path.join(out, "redirects.csv"), "w", encoding="utf-8", newline="") as fh:
+            writer = csv.writer(fh)
+            writer.writerow(["cited_url", "status", "redirect_to"])
+            writer.writerows(broken)
         made.append("redirects.csv")
         readme += ["## redirects.csv", "", f"{len(broken)} pages of the site that AI answers cite are broken. Redirect "
                    "each (301) to the page in `redirect_to`, after checking it is the closest match.", ""]

@@ -27,8 +27,8 @@ Brands that win on category words often disappear on buyer words, because the bu
 |---|---|---|---|
 | `best` | 6 | best / top / recommended, 3 in category words and 3 in buyer words | "best specialty coffee subscription in France" / "where to buy good coffee beans online for my espresso machine" |
 | `persona` | 5 | a buyer profile, size, budget, country, city or use case | "coffee beans for a small office of 15 people" |
-| `alternatives` | 4 | alternatives to a competitor | "alternatives to Café Lomi" |
-| `vs` | 3 | competitor vs competitor (never the brand) | "Café Lomi or Terres de Café for filter coffee" |
+| `alternatives` | 4 | alternatives to a competitor | "alternatives to Café Brasero" |
+| `vs` | 3 | competitor vs competitor (never the brand) | "Café Brasero or Maison Torréfia for filter coffee" |
 | `price` | 4 | cheapest, worth it, under a budget | "good coffee beans under 15 euros per kilo" |
 | `howto` | 5 | a problem or task where the brand is one possible answer | "how to choose coffee beans for a moka pot" |
 | `local` | 3 | near me, in a city, open now (only for `local`, or services sold in one area; otherwise give these 3 to `persona`) | "coffee roaster in Lyon that sells beans" |
@@ -59,7 +59,7 @@ Write `geo/questions.md` as a table. The scripts read it, so keep the columns:
 |---|---|---|---|
 | q01 | best specialty coffee subscription in France | best | category |
 | q02 | where to buy good coffee beans online for my espresso machine | best | buyer |
-| q03 | alternatives to Café Lomi | alternatives | buyer |
+| q03 | alternatives to Café Brasero | alternatives | buyer |
 | b01 | what is Nordlys | branded | buyer |
 ```
 
