@@ -382,7 +382,8 @@ def main():
     out = args.out or os.path.join(args.run, "report.html")
     with open(out, "w", encoding="utf-8") as fh:
         fh.write(doc)
-    print(f"Saved {out}. Open it in a browser: {pathlib.Path(out).resolve().as_uri()}")
+    print(f"Saved {out}, to share: {pathlib.Path(out).resolve().as_uri()}")
+    print(f"To read in the chat, link {os.path.join(args.run, 'report.md')}.")
 
 
 if __name__ == "__main__":

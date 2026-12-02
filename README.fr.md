@@ -23,7 +23,7 @@ Dans Claude Code :
 /plugin install opengeo@vizibleai
 ```
 
-Puis demandez : **« fais un audit OpenGEO de example.com »**. L'agent vous demande une seule fois ce qu'il ne trouve pas sur votre site, vous montre les questions avant de collecter quoi que ce soit, et vous dit combien de temps prend chaque étape.
+Puis demandez : **« fais un audit OpenGEO de example.com »**. L'agent vous montre les questions et vous demande un seul « oui ». Ensuite, il fait tout seul : il interroge Claude, fait ses recherches pendant que les réponses arrivent, et vous explique le résultat dans le chat.
 
 Il vous faut Claude Code, Python 3.9 ou plus récent et un navigateur. Rien d'autre.
 
@@ -32,7 +32,8 @@ Il vous faut Claude Code, Python 3.9 ou plus récent et un navigateur. Rien d'au
 | Étape | Ce qui se passe |
 |---|---|
 | **Questions** | Crée 30 questions que vos acheteurs posent aux IA, dont la moitié avec leurs propres mots et sans le jargon de votre secteur, par persona, budget, ville, usage, « meilleur », « alternatives à », « X vs Y » et prix. Les questions qui contiennent votre nom restent hors du score. |
-| **Réponses** | Interroge Claude automatiquement. Pour ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode et AI Overviews, il crée une page de collecte : un clic ouvre chaque question déjà tapée, un collage enregistre la réponse. Environ 15 minutes par moteur au lieu d'un après-midi. |
+| **Réponses** | Interroge Claude automatiquement, plusieurs fois sur les questions proches de l'achat. Si vous voulez aussi ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode et AI Overviews, une page de collecte ouvre chaque question déjà tapée et enregistre chaque réponse collée directement dans l'audit. C'est en option : l'audit ne l'attend pas. |
+| **Recherche** | Pendant que Claude répond, l'agent cherche votre marque comme le ferait un acheteur, lit les classements, Reddit, YouTube et les annuaires de votre catégorie, et relève ce que vos fiches (G2, Capterra, Google…) disent de faux. |
 | **Score** | Distingue mentions, recommandations et citations. Votre position, le ton, la part de voix face à chaque concurrent, les concurrents que vous ne suiviez pas, et les questions que personne ne gagne encore. |
 | **Sources** | Cartographie les sources auxquelles chaque IA fait confiance dans votre catégorie (forums, vidéos, sites d'avis, listes, presse) et trouve les pages qui nomment vos concurrents et pas vous. |
 | **Exactitude** | Compare ce que les IA disent de vos prix, de vos offres et de vos informations avec votre site en ligne, et remonte chaque affirmation fausse jusqu'à la page d'où elle vient. |
@@ -45,7 +46,9 @@ Il vous faut Claude Code, Python 3.9 ou plus récent et un navigateur. Rien d'au
 
 ## Ce que vous obtenez
 
-**Une page de collecte qui fait la partie fastidieuse.** Un clic ouvre chaque question dans ChatGPT, Perplexity, Google AI Mode ou AI Overviews, déjà tapée (ChatGPT en chat temporaire). Un collage enregistre la réponse, liens vers les sources compris. Pour Gemini et Copilot, on colle la question. Claude est interrogé automatiquement par l'agent, ou a son propre onglet si la commande `claude` n'est pas installée. Rien ne quitte votre navigateur.
+**Un audit complet sans rien faire à la main.** Claude est interrogé automatiquement, et l'agent vous explique le résultat dans le chat. Le rapport s'ouvre à côté de la conversation.
+
+**Les autres IA, si vous le voulez.** Une page de collecte ouvre chaque question dans ChatGPT, Perplexity, Google AI Mode ou AI Overviews, déjà tapée (ChatGPT en chat temporaire). Un collage enregistre la réponse directement dans l'audit, liens vers les sources compris : rien à télécharger. Pour Gemini et Copilot, on colle la question. La page est servie par votre propre ordinateur, et rien ne part ailleurs.
 
 <p align="center"><img src="assets/collect.png" alt="La page de collecte d'OpenGEO : un bouton par question et par IA, une case pour coller chaque réponse, la progression par IA." width="85%"></p>
 

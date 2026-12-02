@@ -8,8 +8,10 @@ Usage:
 The user opens the page in their browser. For each question and engine, one click copies
 the question and opens the engine (with the question already typed where the engine
 allows it); one paste saves the answer, keeping the links of the sources. Work is kept in
-the browser if the tab closes. At the end, one click downloads answers.json, which
-import_answers.py files into geo/answers/. Nothing is sent anywhere: it is a local file.
+the browser if the tab closes. Served by collect_server.py, each answer is also saved
+straight into geo/answers/ as it's pasted. Opened as a file, one click downloads
+answers.json at the end, which import_answers.py files into geo/answers/. Nothing is sent
+anywhere else.
 
 Claude isn't on the page by default: collect_claude.py asks it automatically. When the
 `claude` command isn't installed, the page adds a Claude (claude.ai) tab instead.
@@ -69,6 +71,10 @@ TEXT = {
         "download the file and give it to your agent. You can come back to this page later: your answers stay in this browser.",
         "buying": "close to buying: 3 samples, each in a new chat", "clear": "Clear this answer",
         "copied": "Question copied", "links": "links kept", "all": "All engines",
+        "live_ok": "Saved straight into the audit: your agent sees each answer as you paste it. Nothing to download.",
+        "live_fail": "Direct saving stopped answering (the agent may have closed it). Your answers are kept in this "
+        "browser: download answers.json and give it to your agent.",
+        "file_mode": "When you're done, download answers.json and give it to your agent.",
     },
     "fr": {
         "title": "Collecter les réponses des IA", "intro": "Pour chaque question : cliquez sur le bouton, attendez la "
@@ -81,6 +87,11 @@ TEXT = {
         "restent dans ce navigateur.",
         "buying": "proche de l'achat : 3 essais, chacun dans un nouveau chat", "clear": "Effacer cette réponse",
         "copied": "Question copiée", "links": "liens conservés", "all": "Toutes les IA",
+        "live_ok": "Enregistré directement dans l'audit : votre agent voit chaque réponse dès que vous la collez. "
+        "Rien à télécharger.",
+        "live_fail": "L'enregistrement direct ne répond plus (l'agent l'a peut-être arrêté). Vos réponses restent dans ce "
+        "navigateur : téléchargez answers.json et donnez-le à votre agent.",
+        "file_mode": "Quand vous avez fini, téléchargez answers.json et donnez-le à votre agent.",
     },
 }
 
@@ -111,6 +122,8 @@ main{padding:16px}.tip{background:var(--card);border:1px solid var(--line);borde
 textarea{width:100%;min-height:90px;border:1px solid var(--strong);border-radius:8px;padding:8px;background:var(--field);color:var(--text);font:13px/1.45 ui-monospace,Menlo,monospace;resize:vertical}
 .ok{color:var(--ok);background:var(--okbg);border-radius:6px;padding:1px 8px;font-size:13px}
 .small{font-size:13px}.link{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px;padding:0}
+#save{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}#save .export{padding:5px 12px;font-size:13px}
+#save .warn{color:#B45309}
 .export{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font:inherit;font-weight:600}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:6px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
 </style>
@@ -119,13 +132,14 @@ textarea{width:100%;min-height:90px;border:1px solid var(--strong);border-radius
 <header><div class="wrap">
   <h1>__TITLE__ · __BRAND__</h1>
   <div class="muted small" id="count"></div>
+  <div id="save" class="small"><span id="saveState"></span><button class="export" id="exportTop" hidden></button></div>
   <div class="bar"><i id="progress"></i></div>
   <nav id="tabs"></nav>
 </div></header>
 <main class="wrap">
   <div class="tip"><span id="intro"></span><br><span class="muted small" id="private"></span></div>
   <div id="list"></div>
-  <div class="tip"><p id="exportHelp" class="small"></p><button class="export" id="export"></button></div>
+  <div class="tip" id="exportBox"><p id="exportHelp" class="small"></p><button class="export" id="export"></button></div>
 </main>
 <div id="toast"></div>
 <script>
@@ -138,6 +152,30 @@ let store = {};
 try { store = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { store = {}; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
 let current = DATA.engines[0];
+// Served by collect_server.py: every answer is also saved straight into the audit folder.
+const LIVE = window.OPENGEO_SAVE || null;
+let liveOk = !!LIVE;
+const timers = {};
+function push(t) {
+  if (!LIVE) return;
+  const v = store[t.key];
+  const body = {engine: t.engine, id: t.q.id, sample: t.s};
+  if (!v) body.clear = true; else if (v.none) body.no_answer = true; else body.text = v.text;
+  fetch("/answer", {method: "POST", headers: {"Content-Type": "application/json", "X-OpenGEO-Key": LIVE.token},
+                    body: JSON.stringify(body)})
+    .then(r => { if (liveOk !== r.ok) { liveOk = r.ok; renderSave(); } })
+    .catch(() => { if (liveOk) { liveOk = false; renderSave(); } });
+}
+function pushSoon(t) { clearTimeout(timers[t.key]); timers[t.key] = setTimeout(() => push(t), 800); }
+function renderSave() {
+  const done = tasks.filter(t => store[t.key]).length;
+  const state = document.getElementById("saveState"), top = document.getElementById("exportTop");
+  state.className = LIVE && !liveOk ? "warn" : "muted";
+  state.textContent = LIVE ? (liveOk ? "\u2713 " + T.live_ok : T.live_fail) : T.file_mode;
+  const showExport = !LIVE || !liveOk;
+  top.hidden = !showExport; top.textContent = T.export + " (" + done + ")";
+  document.getElementById("exportBox").hidden = !showExport;
+}
 
 const tasks = [];
 for (const e of DATA.engines) for (const q of DATA.questions)
@@ -216,6 +254,7 @@ function render() {
       if (text) store[t.key] = {text, links: (text.match(/https?:\/\//g) || []).length, at: new Date().toISOString()};
       else delete store[t.key];
       save();
+      pushSoon(t);
     };
     const keep = () => { remember(); render(); };
     box.addEventListener("input", remember);  // saved as you type, even if the tab closes
@@ -225,24 +264,29 @@ function render() {
     if (info.none_option) {
       const lab = document.createElement("label"); const cb = document.createElement("input"); cb.type = "checkbox";
       cb.checked = !!(saved && saved.none);
-      cb.onchange = () => { if (cb.checked) store[t.key] = {text: "", none: true, at: new Date().toISOString()}; else delete store[t.key]; save(); render(); };
+      cb.onchange = () => { if (cb.checked) store[t.key] = {text: "", none: true, at: new Date().toISOString()}; else delete store[t.key]; save(); push(t); render(); };
       lab.appendChild(cb); lab.append(" " + T.none); foot.appendChild(lab);
     }
-    if (saved) { const c = document.createElement("button"); c.className = "link"; c.textContent = T.clear; c.onclick = () => { delete store[t.key]; save(); render(); }; foot.appendChild(c); }
+    if (saved) { const c = document.createElement("button"); c.className = "link"; c.textContent = T.clear; c.onclick = () => { delete store[t.key]; save(); push(t); render(); }; foot.appendChild(c); }
     card.appendChild(foot);
     list.appendChild(card);
   }
   document.getElementById("exportHelp").textContent = T.export_help;
   document.getElementById("export").textContent = T.export + " (" + done + ")";
+  renderSave();
 }
 
-document.getElementById("export").onclick = () => {
+function download() {
   const answers = tasks.filter(t => store[t.key]).map(t => ({engine: t.engine, id: t.q.id, sample: t.s,
     text: store[t.key].text, no_answer: !!store[t.key].none, collected_at: store[t.key].at}));
   const blob = new Blob([JSON.stringify({brand: DATA.brand, created: DATA.created, answers}, null, 2)], {type: "application/json"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "answers.json"; a.click();
-};
+}
+document.getElementById("export").onclick = download;
+document.getElementById("exportTop").onclick = download;
 render();
+// Answers pasted before the page was served (or while saving was down) reach the audit too.
+if (LIVE) for (const t of tasks) if (store[t.key]) push(t);
 </script>
 </body>
 </html>
@@ -303,7 +347,9 @@ def main():
         fh.write(html)
     n = sum(max(1, args.samples) if q["buying"] else 1 for q in questions.values()) * len(engines)
     print(f"Saved {out}: {len(questions)} questions x {len(engines)} engines = {n} answers to collect.")
-    print(f"Open it in a browser: {pathlib.Path(out).resolve().as_uri()}")
+    print(f"To save answers straight into the audit: collect_server.py {args.run} --open"
+          + (f" --round {args.round}" if args.round != "answers" else "")
+          + f" (or open {pathlib.Path(out).resolve().as_uri()} and download answers.json at the end).")
 
 
 def _esc(text):
