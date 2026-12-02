@@ -152,7 +152,7 @@ Then run `scripts/build_report.py geo` to build `geo/report.html`, a single file
 
 ## Step 9: Write the fixes
 
-Read `references/fixes.md`. Ask the user which fixes to draft (default: the top 3), then draft them into `geo/fixes/`: answer pages, comparison and alternatives pages, page rewrites, correction and listing requests, profile texts. For technical fixes, run `scripts/make_fixes.py geo` to generate a corrected robots.txt, an llms.txt and the JSON-LD the site is missing. Review every draft against the checklist in that file. Never publish, send, post or merge anything yourself.
+Read `references/fixes.md`. Ask the user which fixes to draft (default: the top 3), then draft them into `geo/fixes/`: answer pages, comparison and alternatives pages, page rewrites, correction and listing requests, profile texts. For technical fixes, run `scripts/make_fixes.py geo`: it generates a corrected robots.txt, an llms.txt, the JSON-LD the brand is missing and the redirects for broken pages that AI still cites. Review every draft against the checklist in that file. Never publish, send, post or merge anything yourself.
 
 ## Step 10: Measure
 
