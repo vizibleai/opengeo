@@ -1,0 +1,14 @@
+{
+  "name": "vizibleai",
+  "description": "Free GEO skills from the team at Vizible AI (vizibleai.com)",
+  "owner": { "name": "Vizible AI", "url": "https://vizibleai.com" },
+  "plugins": [
+    {
+      "name": "opengeo",
+      "source": "./",
+      "description": "OpenGEO: a free GEO audit of your brand. Finds the questions buyers ask AI, who ChatGPT, Gemini, Perplexity, Copilot and Google AI recommend instead of you, which sources they trust, what they get wrong, and what to fix first. No API keys.",
+      "license": "MIT",
+      "homepage": "https://github.com/vizibleai/opengeo"
+    }
+  ]
+}
