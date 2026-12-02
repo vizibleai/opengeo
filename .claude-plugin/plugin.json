@@ -1,6 +1,6 @@
 {
   "name": "opengeo",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "OpenGEO: a free GEO audit of your brand. Finds the questions buyers ask AI, who ChatGPT, Gemini, Perplexity, Copilot and Google AI recommend instead of you, which sources they trust, what they get wrong, and what to fix first. No API keys.",
   "author": { "name": "Vizible AI", "url": "https://vizibleai.com" },
   "homepage": "https://github.com/vizibleai/opengeo",

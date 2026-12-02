@@ -41,6 +41,7 @@ RELEVANT_TYPES = {"organization", "localbusiness", "product", "offer", "software
                   "aggregaterating", "event", "course", "recipe", "itemlist", "store", "restaurant",
                   "webapplication", "mobileapplication", "profilepage", "qapage"}
 BYLINE = re.compile(r"(?:^|\n)\s*(?:by|par|von|por|written by|écrit par|rédigé par)\s+[A-ZÀ-Ý][\w'’-]+", re.I)
+TABLE_PAGE = re.compile(r"(pricing|prices?|tarifs?|prix|plans?|compar|\bvs\b|versus|alternatives?)", re.I)
 ARTICLE_PATH = re.compile(r"/(blog|guides?|articles?|ressources|resources|learn|news|actualites|insights|"
                           r"knowledge|academy|help|aide|docs?|magazine|journal)/.+", re.I)
 ARTICLE_INDEX = re.compile(r"/(page/\d+|category|categorie|tag)/?", re.I)
@@ -193,10 +194,18 @@ def score_page(res, brand="", question="", today=None):
           "buyers ask, each followed by its answer.")
 
     # 5. Lists and tables
-    pts = (6 if page.lists else 0) + (4 if page.tables else 0)
+    # A table is expected where buyers compare: pricing, comparison, "vs" and "alternatives" pages.
+    where = (urlparse(url).path if url.startswith("http") else url) + " " + page.title
+    wants_table = bool(TABLE_PAGE.search(where))
+    if page.tables or (page.lists and not wants_table):
+        pts = 10
+    else:
+        pts = 6 if page.lists else 0
     check(checks, "lists_tables", "Lists and tables", pts, 10,
-          f"{page.lists} lists, {page.tables} tables.",
-          "Put steps, options and criteria in lists, and comparisons, prices and specs in a real HTML table.")
+          f"{page.lists} lists, {page.tables} tables" + (" (a comparison or pricing page: a table is expected)."
+                                                          if wants_table else "."),
+          "Put steps, options and criteria in lists" + (", and prices, plans and comparisons in a real HTML table."
+                                                        if wants_table else "."))
 
     # 6. Facts and numbers
     facts = FACT.findall(main)

@@ -200,7 +200,7 @@ def summarize(rows, brand_name, tracked_folded):
     recs = collections.Counter(b for r in filled for b in r["recommended"])
     total = sum(recs.values())
     s["share_of_voice"] = {b: round(100 * n / total, 1) for b, n in recs.most_common()} if total else {}
-    s["untracked_recommended"] = {b: n for b, n in recs.items() if g.fold(b) not in tracked_folded and n >= 2}
+    s["untracked_recommended"] = {b: n for b, n in recs.most_common() if g.fold(b) not in tracked_folded and n >= 2}
     positions = [r["recommended"].index(brand_name) + 1 for r in filled if brand_name in r["recommended"]]
     s["average_position"] = round(sum(positions) / len(positions), 1) if positions else None
     s["tone"] = dict(collections.Counter(r["tone"] for r in disc if r.get("tone") in TONES))

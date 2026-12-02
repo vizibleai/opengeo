@@ -8,12 +8,11 @@ Answers are the raw material. Collect them so they look like what a buyer sees: 
 python3 -I <this skill's folder>/scripts/collect_claude.py geo
 ```
 
-Each question goes to a fresh `claude -p` run started in a new empty temporary folder, with web search and fetch allowed, so no project file or project instruction reaches it. It uses the `claude` command the user already has; no key is needed. Questions marked `*` get 3 answers. Answers already saved are skipped: run it again to retry the ones that failed.
+Each question goes to a fresh `claude -p` run started in a new empty temporary folder, with web search and fetch allowed and nothing else: no skills, no MCP servers, no auto-memory, and none of the parent session's context. It uses the `claude` command the user already has; no key is needed. Questions marked `*` get 3 answers. Answers already saved are skipped: run it again to retry the ones that failed.
 
-Two limits to state in the report:
+**The probe.** Before collecting, the script asks Claude whether it knows who is asking. A user's personal memory, `~/.claude/CLAUDE.md`, skills or plugins can tell it the user's name and company; its answers would then be written for the brand's own team, not for a buyer. If the probe answer names the brand, collection stops and says why. Ask the user to remove what gives it away, or rerun with `--allow-known` and label the Claude column "knows the brand". The probe's answer is saved in `geo/notes/claude-probe.md`. Also read a few answers: one that talks to the user as the brand's team ("if you work at…") is biased, whatever the probe said.
 
-- This is Claude Code with web search, close to but not the same as the claude.ai app. Label the column "Claude (Claude Code + web search)". To compare with the app, add the `claude-app` engine to the collection page for 5 questions.
-- The user's own `~/.claude/CLAUDE.md` loads in every folder. The script warns when it names the brand; then label the Claude answers "may know the brand".
+One limit to state in the report: this is Claude Code with web search, close to but not the same as the claude.ai app. Label the column "Claude (Claude Code + web search)". To compare with the app, add the `claude-app` engine to the collection page for 5 questions.
 
 If the `claude` command isn't available, skip this and add `claude-app` to the collection page. Never answer the questions yourself: you already know the brand, so your answers measure nothing.
 
