@@ -45,7 +45,7 @@ Il vous faut Claude Code, Python 3 et un navigateur. Rien d'autre.
 
 ## Ce que vous obtenez
 
-**Une page de collecte qui fait la partie fastidieuse.** Un clic ouvre chaque question dans ChatGPT, Perplexity, Google AI Mode ou AI Overviews, déjà tapée (ChatGPT en chat temporaire). Un collage enregistre la réponse, liens vers les sources compris. Pour Gemini et Copilot, on colle la question. Rien ne quitte votre navigateur.
+**Une page de collecte qui fait la partie fastidieuse.** Un clic ouvre chaque question dans ChatGPT, Perplexity, Google AI Mode ou AI Overviews, déjà tapée (ChatGPT en chat temporaire). Un collage enregistre la réponse, liens vers les sources compris. Pour Gemini et Copilot, on colle la question. Claude est interrogé automatiquement par l'agent, ou a son propre onglet si la commande `claude` n'est pas installée. Rien ne quitte votre navigateur.
 
 <p align="center"><img src="assets/collect.png" alt="La page de collecte d'OpenGEO : un bouton par question et par IA, une case pour coller chaque réponse, la progression par IA." width="85%"></p>
 

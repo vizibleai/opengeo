@@ -242,6 +242,25 @@ class TestCollectionAndImport(unittest.TestCase):
         self.assertTrue(data["info"]["aioverview"]["none_option"])
         self.assertNotIn("<script src", page)
 
+    def test_claude_app_tab_only_without_the_claude_command(self):
+        def engines(path_dir):
+            proc = subprocess.run([sys.executable, "-I", os.path.join(SCRIPTS, "make_collector.py"), self.run_dir],
+                                  capture_output=True, text=True, env={"PATH": path_dir})
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            with open(os.path.join(self.run_dir, "collect.html"), encoding="utf-8") as fh:
+                return json.loads(fh.read().split("const DATA = ", 1)[1].split(";\nconst T", 1)[0])["engines"]
+        empty = os.path.join(self.tmp, "bin-empty")
+        with_claude = os.path.join(self.tmp, "bin-claude")
+        os.makedirs(empty)
+        os.makedirs(with_claude)
+        fake = os.path.join(with_claude, "claude")
+        with open(fake, "w") as fh:
+            fh.write("#!/bin/sh\n")
+        os.chmod(fake, 0o755)
+        self.assertIn("claude-app", engines(empty))
+        self.assertNotIn("claude-app", engines(with_claude))
+        self.assertEqual(engines(empty)[:6], ["chatgpt", "gemini", "perplexity", "copilot", "aimode", "aioverview"])
+
     def test_import_then_score(self):
         exported = {"brand": "Nordlys", "answers": [
             {"engine": "perplexity", "id": "q02", "sample": 1, "text": "Try [Nordlys](https://nordlys.coffee/)."},

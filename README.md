@@ -45,7 +45,7 @@ You need Claude Code, Python 3 and a web browser. Nothing else.
 
 ## What you get
 
-**A collection page that does the tedious part.** One click opens each question in ChatGPT, Perplexity, Google AI Mode or AI Overviews, already typed (ChatGPT in a temporary chat). One paste saves the answer, links to sources included. Gemini and Copilot take a paste of the question. Nothing leaves your browser.
+**A collection page that does the tedious part.** One click opens each question in ChatGPT, Perplexity, Google AI Mode or AI Overviews, already typed (ChatGPT in a temporary chat). One paste saves the answer, links to sources included. Gemini and Copilot take a paste of the question. Claude is asked automatically by the agent, or gets its own tab if the `claude` command isn't installed. Nothing leaves your browser.
 
 <p align="center"><img src="assets/collect.png" alt="The OpenGEO collection page: one button per question and engine, a box to paste each answer, progress per engine." width="85%"></p>
 

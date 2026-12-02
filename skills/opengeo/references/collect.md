@@ -14,7 +14,7 @@ Each question goes to a fresh `claude -p` run started in a new empty temporary f
 
 One limit to state in the report: this is Claude Code with web search, close to but not the same as the claude.ai app. Label the column "Claude (Claude Code + web search)". To compare with the app, add the `claude-app` engine to the collection page for 5 questions.
 
-If the `claude` command isn't available, skip this and add `claude-app` to the collection page. Never answer the questions yourself: you already know the brand, so your answers measure nothing.
+If the `claude` command isn't available, skip this: the collection page then includes a Claude (claude.ai) tab by itself. Never answer the questions yourself: you already know the brand, so your answers measure nothing.
 
 ## The other engines: the collection page
 
@@ -22,7 +22,7 @@ If the `claude` command isn't available, skip this and add `claude-app` to the c
 python3 -I <this skill's folder>/scripts/make_collector.py geo
 ```
 
-It writes `geo/collect.html`. Tell the user to open it in their usual browser (double-click the file, or the `file://` link the script prints). Default engines: ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode, AI Overviews. Change them with `--engines` (also available: `claude-app`, `mistral` for Le Chat). For a market where one engine dominates, keep that one first.
+It writes `geo/collect.html`. Tell the user to open it in their usual browser (double-click the file, or the `file://` link the script prints). Default engines: ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode, AI Overviews. Claude isn't one of them, because `collect_claude.py` asks it automatically; when the `claude` command isn't installed, the page adds a Claude (claude.ai) tab instead. Change the engines with `--engines` (also available: `claude-app`, `mistral` for Le Chat). For a market where one engine dominates, keep that one first.
 
 How it works, for each question and engine:
 

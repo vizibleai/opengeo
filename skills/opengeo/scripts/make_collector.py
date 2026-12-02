@@ -10,11 +10,15 @@ the question and opens the engine (with the question already typed where the eng
 allows it); one paste saves the answer, keeping the links of the sources. Work is kept in
 the browser if the tab closes. At the end, one click downloads answers.json, which
 import_answers.py files into geo/answers/. Nothing is sent anywhere: it is a local file.
+
+Claude isn't on the page by default: collect_claude.py asks it automatically. When the
+`claude` command isn't installed, the page adds a Claude (claude.ai) tab instead.
 """
 import argparse
 import datetime
 import json
 import os
+import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -244,8 +248,9 @@ render();
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run")
-    ap.add_argument("--engines", default=",".join(DEFAULT_ENGINES),
-                    help=f"comma-separated, from: {', '.join(ENGINES)}")
+    ap.add_argument("--engines", default="",
+                    help=f"comma-separated, from: {', '.join(ENGINES)} (default: {', '.join(DEFAULT_ENGINES)}, "
+                         "plus claude-app when the claude command isn't installed)")
     ap.add_argument("--samples", type=int, default=3, help="samples for questions marked * (close to buying)")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
@@ -256,7 +261,12 @@ def main():
     questions = load_questions(os.path.join(args.run, "questions.md"))
     if not questions:
         sys.exit(f"{args.run}/questions.md has no question table.")
-    engines = [e.strip() for e in args.engines.split(",") if e.strip()]
+    engines = [e.strip() for e in args.engines.split(",") if e.strip()] or list(DEFAULT_ENGINES)
+    # Claude is collected automatically by collect_claude.py through the `claude` command. Without it,
+    # nothing would collect Claude: add the claude.ai app to the page instead.
+    if not args.engines and not shutil.which("claude"):
+        engines.append("claude-app")
+        print("The claude command isn't installed here, so the page also has a Claude (claude.ai) tab.")
     unknown = [e for e in engines if e not in ENGINES]
     if unknown:
         sys.exit(f"Unknown engines: {', '.join(unknown)}. Choose from: {', '.join(ENGINES)}")
