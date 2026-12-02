@@ -1,0 +1,14 @@
+{
+  "brand": "Nordlys",
+  "aliases": ["Nordlys Coffee"],
+  "domain": "nordlys.coffee",
+  "sells": "specialty coffee beans and subscriptions",
+  "market": "FR",
+  "language": "en",
+  "type": "ecommerce",
+  "competitors": {
+    "Café Lomi": "cafelomi.com",
+    "Terres de Café": {"domain": "terresdecafe.com", "aliases": ["Terres de Cafe"]}
+  },
+  "not_confused_with": [{"name": "Nordlys Festival", "terms": ["festival", "concert"]}]
+}
