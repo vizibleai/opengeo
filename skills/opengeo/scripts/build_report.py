@@ -44,7 +44,8 @@ CSS = """
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 .wrap{max-width:920px;margin:0 auto;padding:32px 16px 64px}
-h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:22px;margin:40px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+h1{font-size:30px;line-height:1.2;margin:0 0 6px;display:flex;align-items:center;gap:12px}
+h1 .mark{width:36px;height:36px;border-radius:8px;object-fit:contain}h2{font-size:22px;margin:40px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
 h3{font-size:18px;margin:24px 0 6px}a{color:var(--accent)}p,li{max-width:72ch}
 table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px;display:block;overflow-x:auto}
 th,td{border-bottom:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}th{font-weight:600}
@@ -143,12 +144,16 @@ def markdown(md):
 
 # ---------------------------------------------------------------- charts
 
-def bars(rows, you=None, unit="%", maximum=None, brand=False):
-    """Horizontal bar chart. rows: [(label, value, display)]. The brand's own bars are green, others grey."""
+def bars(rows, you=None, unit="%", maximum=None, brand=False, icons=None):
+    """Horizontal bar chart. rows: [(label, value, display)]. The brand's own bars are green, others grey.
+
+    icons: {label: data URI}, drawn as a small square before each label.
+    """
     if not rows:
         return ""
     maximum = maximum or max(v for _, v, _ in rows) or 1
-    label_w, bar_w, h = 130, 220, 26
+    icon_w = 24 if icons else 0
+    label_w, bar_w, h = 130 + icon_w, 220, 26
     height = h * len(rows) + 4
     parts = [f'<svg viewBox="0 0 {label_w + bar_w + 60} {height}" role="img">']
     for i, (label, value, display) in enumerate(rows):
@@ -156,7 +161,13 @@ def bars(rows, you=None, unit="%", maximum=None, brand=False):
         w = max(0, bar_w * value / maximum)
         cls = "you" if (you and label == you) or brand else "bar"
         short = label if len(label) <= 20 else label[:19] + "…"
-        parts.append(f'<text x="{label_w - 8}" y="{y + 14}" text-anchor="end">{html.escape(short)}</text>')
+        if icons:
+            uri = icons.get(label) or g.monogram(label)
+            parts.append(f'<image href="{uri}" x="0" y="{y + 1}" width="18" height="18" '
+                         f'preserveAspectRatio="xMidYMid meet"/>')
+            parts.append(f'<text x="{icon_w}" y="{y + 14}">{html.escape(short)}</text>')
+        else:
+            parts.append(f'<text x="{label_w - 8}" y="{y + 14}" text-anchor="end">{html.escape(short)}</text>')
         parts.append(f'<rect class="track" x="{label_w}" y="{y + 3}" width="{bar_w}" height="14" rx="3"/>')
         parts.append(f'<rect class="{cls}" x="{label_w}" y="{y + 3}" width="{w:.1f}" height="14" rx="3"/>')
         parts.append(f'<text class="val" x="{label_w + bar_w + 6}" y="{y + 14}">{html.escape(display)}</text>')
@@ -172,7 +183,7 @@ def pct(n, d):
     return round(100 * n / d) if d else 0
 
 
-def dashboard(results, pages, lang):
+def dashboard(results, pages, lang, brand_logos=None):
     L = LABELS[lang]
     brand = results["brand"]
     s = results["summary"]["all"]
@@ -190,7 +201,7 @@ def dashboard(results, pages, lang):
         rows = [(b, v, f"{v}%") for b, v in list(s["share_of_voice"].items())[:10]]
         if brand not in s["share_of_voice"]:
             rows.append((brand, 0, "0%"))
-        out.append(chart(L["sov"], bars(rows, you=brand)))
+        out.append(chart(L["sov"], bars(rows, you=brand, icons=brand_logos)))
     else:
         named = {}
         for row in results["answers"].values():
@@ -200,11 +211,12 @@ def dashboard(results, pages, lang):
         rows = [(b, n, f"{n} {L['answers']}") for b, n in sorted(named.items(), key=lambda x: -x[1])]
         if brand not in named:
             rows.append((brand, 0, f"0 {L['answers']}"))
-        out.append(chart(L["named_only"], bars(rows, you=brand)))
+        out.append(chart(L["named_only"], bars(rows, you=brand, icons=brand_logos)))
 
-    rows = []
+    rows, engine_icons = [], {}
     for engine, es in results["summary"]["by_engine"].items():
         name = results["engines"].get(engine, engine)
+        engine_icons[name] = g.engine_logo(engine)
         if es["recommended_filled"]:
             v = pct(es["recommended"], es["recommended_filled"])
             rows.append((name, v, f"{v}%"))
@@ -213,7 +225,7 @@ def dashboard(results, pages, lang):
             rows.append((name, v, f"{v}%"))
     any_filled = any(es["recommended_filled"] for es in results["summary"]["by_engine"].values())
     out.append(chart(f'{L["by_engine"]} · {(L["recommended"] if any_filled else L["mentioned"]).lower()}',
-                     bars(rows, maximum=100, brand=True)))
+                     bars(rows, maximum=100, brand=True, icons=engine_icons)))
 
     rows = []
     for key in ("category", "buyer"):
@@ -238,10 +250,26 @@ def dashboard(results, pages, lang):
     return "\n".join(out)
 
 
+def brand_logos(brand, cache_dir, base=None):
+    """{brand or competitor name: its site's icon as a data URI}. Only their own sites are contacted."""
+    sites = {brand.get("brand", ""): brand.get("domain", "")}
+    for name, spec in (brand.get("competitors") or {}).items():
+        sites[name] = spec if isinstance(spec, str) else (spec or {}).get("domain", "")
+    out = {}
+    for name, domain in sites.items():
+        if name and domain:
+            uri = g.site_logo(domain, cache_dir, base)
+            if uri:
+                out[name] = uri
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run")
     ap.add_argument("--out", default="")
+    ap.add_argument("--no-logos", action="store_true", help="don't fetch the brands' icons from their sites")
+    ap.add_argument("--base-url", default="", help=argparse.SUPPRESS)  # tests: read every icon from a local server
     args = ap.parse_args()
 
     md_path = os.path.join(args.run, "report.md")
@@ -260,9 +288,12 @@ def main():
     first_h2 = re.search(r"^##\s", body_md, re.M)
     intro_md, rest_md = (body_md[:first_h2.start()], body_md[first_h2.start():]) if first_h2 else (body_md, "")
 
-    parts = [f"<h1>{inline(title)}</h1>", markdown(intro_md)]
+    logos = {} if args.no_logos else brand_logos(brand, os.path.join(args.run, "logos"), args.base_url or None)
+    own = logos.get(brand.get("brand", ""))
+    mark = f'<img class="mark" src="{own}" alt="">' if own else ""
+    parts = [f'<h1>{mark}{inline(title)}</h1>', markdown(intro_md)]
     if results and results.get("summary"):
-        parts.append(dashboard(results, pages, lang))
+        parts.append(dashboard(results, pages, lang, logos))
     parts.append(markdown(rest_md))
     doc = (f'<!doctype html>\n<html lang="{lang}">\n<head>\n<meta charset="utf-8">\n'
            f'<meta name="viewport" content="width=device-width, initial-scale=1">\n'

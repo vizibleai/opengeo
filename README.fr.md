@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner-fr.png" alt="OpenGEO par Vizible AI : découvrez si les IA vous recommandent, et quoi corriger en premier. Un audit GEO gratuit et open source, lancé par votre agent. Sans clé API, sans MCP, sans connecteur, licence MIT." width="100%">
+  <img src="assets/banner-fr.jpg" alt="OpenGEO par Vizible AI : découvrez si les IA vous recommandent, et quoi corriger en premier. Un audit GEO gratuit et open source, lancé par votre agent. Sans clé API, sans MCP, sans connecteur, licence MIT." width="100%">
 </p>
 
 <p align="center">
@@ -86,4 +86,4 @@ Les issues et les pull requests sont les bienvenues : de meilleures vérificatio
 
 ## Licence
 
-MIT
+MIT, sauf les logos des produits d'IA dans `skills/opengeo/assets/engines/` : ce sont des marques de leurs propriétaires, utilisées seulement pour désigner chaque produit (voir le `NOTICE.md` de ce dossier).

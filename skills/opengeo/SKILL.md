@@ -148,7 +148,7 @@ Write `geo/report.md` in the user's language, in this order, in plain words with
 12. **Limits:** engines, samples, day, country, number of questions; any engine buyers use that this run didn't measure.
 13. **From the makers of this skill:** the one labeled note from `references/vizible.md`.
 
-Then run `scripts/build_report.py geo` to build `geo/report.html`, a single file with the charts, that opens offline and can be sent to anyone.
+Then run `scripts/build_report.py geo` to build `geo/report.html`, a single file with the charts, that opens offline and can be sent to anyone. It shows each AI product's logo, and each brand's own icon, read once from that brand's homepage and embedded in the file (a grey initial when there is none); `--no-logos` skips fetching the icons.
 
 ## Step 9: Write the fixes
 

@@ -3,7 +3,9 @@
 Fetching pages, reading HTML the way an AI crawler sees it (no JavaScript),
 reading JSON-LD, and small text and domain helpers.
 """
+import base64
 import gzip
+import os
 import json
 import re
 import ssl
@@ -402,3 +404,133 @@ def save_json(path, data):
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
+
+
+# ---------------------------------------------------------------- logos
+
+ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
+ENGINE_LOGOS = {"chatgpt": "chatgpt.svg", "gemini": "gemini.svg", "perplexity": "perplexity.svg",
+                "copilot": "copilot.svg", "aimode": "aimode.svg", "aioverview": "aioverview.svg",
+                "claude": "claude.svg", "claude-app": "claude.svg", "mistral": "mistral.png"}
+IMAGE_MAGIC = ((b"\x89PNG", "image/png"), (b"\x00\x00\x01\x00", "image/x-icon"), (b"\xff\xd8", "image/jpeg"),
+               (b"GIF8", "image/gif"), (b"RIFF", "image/webp"))
+_ICON_LINK = re.compile(r"<link\b[^>]*>", re.I)
+
+
+def data_uri(raw, mime):
+    return f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
+
+
+def image_type(raw):
+    """The image's MIME type from its first bytes, or "" if it isn't a safe image."""
+    for magic, mime in IMAGE_MAGIC:
+        if raw.startswith(magic):
+            return mime
+    head = raw[:2000].lstrip().lower()
+    if (head.startswith(b"<svg") or head.startswith(b"<?xml")) and b"<svg" in head and b"<script" not in raw.lower():
+        return "image/svg+xml"
+    return ""
+
+
+def engine_logo(engine):
+    """The AI product's logo as a data URI (assets/engines), or "" when the file is missing."""
+    name = ENGINE_LOGOS.get(engine.split("-")[0] if engine not in ENGINE_LOGOS else engine)
+    if not name:
+        return ""
+    try:
+        with open(os.path.join(ASSETS, "engines", name), "rb") as fh:
+            raw = fh.read()
+    except OSError:
+        return ""
+    return data_uri(raw, image_type(raw) or "image/svg+xml")
+
+
+def monogram(name, size=64):
+    """A grey round tile with the name's initial, when no logo can be found."""
+    letter = (fold(name).strip()[:1] or "?").upper()
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}">'
+           f'<rect width="{size}" height="{size}" rx="{size // 4}" fill="#E5E7EB"/>'
+           f'<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" '
+           f'font-size="{size * 0.5:.0f}" font-weight="600" fill="#4B5563">{html_escape(letter)}</text></svg>')
+    return data_uri(svg.encode("utf-8"), "image/svg+xml")
+
+
+def html_escape(text):
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def fetch_bytes(url, limit=300_000, timeout=15):
+    """GET raw bytes (no decoding). Returns (status, bytes); status 0 on failure."""
+    req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA, "Accept": "image/*,*/*;q=0.5"})
+    try:
+        resp = urllib.request.urlopen(req, timeout=timeout, context=_CTX)
+    except urllib.error.HTTPError as e:
+        return e.code, b""
+    except Exception:
+        return 0, b""
+    try:
+        return resp.getcode() or 0, resp.read(limit + 1)
+    except Exception:
+        return 0, b""
+
+
+def icon_candidates(html, page_url):
+    """The site's icons from its <link> tags, best first, then /favicon.ico."""
+    found = []
+    for tag in _ICON_LINK.findall(html or "")[:400]:
+        rel = re.search(r'\brel\s*=\s*["\']?([^"\'>]+)', tag, re.I)
+        href = re.search(r'\bhref\s*=\s*["\']?([^"\'\s>]+)', tag, re.I)
+        if not rel or not href or "icon" not in rel.group(1).lower() or "mask-icon" in rel.group(1).lower():
+            continue
+        sizes = re.search(r'\bsizes\s*=\s*["\']?(\d+)', tag, re.I)
+        size = int(sizes.group(1)) if sizes else 0
+        url = urljoin(page_url, href.group(1))
+        score = (3 if url.lower().split("?")[0].endswith(".svg") else 0) + \
+                (2 if "apple-touch-icon" in rel.group(1).lower() else 0) + min(size, 256) / 128
+        found.append((score, url))
+    urls = [u for _, u in sorted(found, key=lambda x: -x[0])]
+    return list(dict.fromkeys(urls + [urljoin(page_url, "/favicon.ico")]))
+
+
+def site_logo(domain, cache_dir, base=None):
+    """The icon of a website, read from its homepage, as a data URI ("" if none). Cached in cache_dir.
+
+    Only the site itself is contacted: its homepage and the icon files it links to.
+    """
+    domain = host_of(domain)
+    if not domain:
+        return ""
+    os.makedirs(cache_dir, exist_ok=True)
+    index_path = os.path.join(cache_dir, "index.json")
+    index = load_json(index_path, {}) or {}
+    if domain in index:
+        entry = index[domain]
+        if not entry:
+            return ""
+        try:
+            with open(os.path.join(cache_dir, entry["file"]), "rb") as fh:
+                return data_uri(fh.read(), entry["mime"])
+        except OSError:
+            pass
+    home = (base or base_url(domain)).rstrip("/") + "/"
+    res = fetch(home, tries=1, timeout=15)
+    if not res["status"]:  # unreachable right now (network, firewall): don't remember it, try again next time
+        return ""
+    result = ""
+    for url in icon_candidates(res["text"] if res["status"] == 200 else "", res["url"] if res["status"] else home)[:4]:
+        if base and not url.startswith(base):  # tests: keep everything on the local server
+            url = base.rstrip("/") + urlparse(url).path
+        status, raw = fetch_bytes(url)
+        mime = image_type(raw) if status == 200 and 0 < len(raw) <= 300_000 else ""
+        if mime:
+            ext = {"image/svg+xml": "svg", "image/x-icon": "ico"}.get(mime, mime.split("/")[1])
+            name = re.sub(r"[^a-z0-9.-]", "_", domain) + "." + ext
+            with open(os.path.join(cache_dir, name), "wb") as fh:
+                fh.write(raw)
+            index[domain] = {"file": name, "mime": mime, "from": url}
+            result = data_uri(raw, mime)
+            break
+    else:
+        index[domain] = None
+    save_json(index_path, index)
+    return result

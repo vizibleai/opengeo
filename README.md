@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.png" alt="OpenGEO by Vizible AI: find out if AI recommends your brand, and what to fix first. A free, open-source GEO audit your coding agent runs. No API keys, no MCP, no connectors, MIT licensed." width="100%">
+  <img src="assets/banner.jpg" alt="OpenGEO by Vizible AI: find out if AI recommends your brand, and what to fix first. A free, open-source GEO audit your coding agent runs. No API keys, no MCP, no connectors, MIT licensed." width="100%">
 </p>
 
 <p align="center">
@@ -86,4 +86,4 @@ Issues and pull requests are welcome: better checks, new business types, transla
 
 ## License
 
-MIT
+MIT, except the AI product logos in `skills/opengeo/assets/engines/`: they are trademarks of their owners, used only to identify each product (see the `NOTICE.md` there).

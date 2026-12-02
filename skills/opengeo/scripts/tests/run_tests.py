@@ -384,5 +384,66 @@ class TestMakeFixes(unittest.TestCase):
         self.assertIn("[Prices](https://nordlys.coffee/pricing/)", text)
 
 
+
+class TestLogos(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        handler = functools.partial(Quiet, directory=os.path.join(FIXTURES, "site"))
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
+        cls.tmp = tempfile.mkdtemp()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        shutil.rmtree(cls.tmp)
+
+    def test_engine_logos_and_monogram(self):
+        self.assertTrue(g.engine_logo("chatgpt").startswith("data:image/svg+xml;base64,"))
+        self.assertTrue(g.engine_logo("mistral").startswith("data:image/png;base64,"))
+        self.assertEqual(g.engine_logo("claude-app"), g.engine_logo("claude"))
+        self.assertEqual(g.engine_logo("unknown-engine"), "")
+        self.assertTrue(g.monogram("Café Lomi").startswith("data:image/svg+xml;base64,"))
+
+    def test_icon_detection(self):
+        html = ('<link rel="icon" href="/small.png" sizes="16x16"><link rel="apple-touch-icon" href="/touch.png">'
+                '<link rel="mask-icon" href="/mask.svg"><link rel="stylesheet" href="/x.css">')
+        self.assertEqual(g.icon_candidates(html, "https://ex.com/"),
+                         ["https://ex.com/touch.png", "https://ex.com/small.png", "https://ex.com/favicon.ico"])
+        self.assertEqual(g.image_type(b"<svg><script>alert(1)</script></svg>"), "")
+        self.assertEqual(g.image_type(b"\x89PNG\r\n"), "image/png")
+
+    def test_site_logo_is_fetched_once_and_cached(self):
+        cache = os.path.join(self.tmp, "logos")
+        uri = g.site_logo("nordlys.coffee", cache, self.base)
+        self.assertTrue(uri.startswith("data:image/svg+xml;base64,"))
+        with open(os.path.join(cache, "index.json"), encoding="utf-8") as fh:
+            index = json.load(fh)
+        self.assertEqual(index["nordlys.coffee"]["mime"], "image/svg+xml")
+        self.assertEqual(g.site_logo("nordlys.coffee", cache, "http://127.0.0.1:9"), uri, "read from the cache")
+
+    def test_report_and_collection_page_show_logos(self):
+        run = os.path.join(self.tmp, "geo")
+        shutil.copytree(os.path.join(FIXTURES, "audit"), run)
+        run_script("score_answers.py", run)
+        with open(os.path.join(run, "report.md"), "w", encoding="utf-8") as fh:
+            fh.write("# GEO audit · Nordlys\n\nVerdict.\n")
+        run_script("build_report.py", run, "--base-url", self.base)
+        with open(os.path.join(run, "report.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertIn('<h1><img class="mark" src="data:image/svg+xml;base64,', page)
+        self.assertIn('<image href="data:image/svg+xml;base64,', page)
+        self.assertNotIn("http://127.0.0.1", page, "logos are embedded, never linked")
+        run_script("build_report.py", run, "--no-logos", "--out", os.path.join(run, "plain.html"))
+        with open(os.path.join(run, "plain.html"), encoding="utf-8") as fh:
+            self.assertNotIn('class="mark"', fh.read())
+        run_script("make_collector.py", run)
+        with open(os.path.join(run, "collect.html"), encoding="utf-8") as fh:
+            data = json.loads(fh.read().split("const DATA = ", 1)[1].split(";\nconst T", 1)[0])
+        self.assertTrue(data["info"]["chatgpt"]["logo"].startswith("data:image/svg+xml"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

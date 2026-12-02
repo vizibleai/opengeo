@@ -94,6 +94,7 @@ h1{font-size:20px;margin:0 0 4px}.muted{color:var(--muted)}
 .bar{height:6px;background:var(--line);border-radius:3px;margin:8px 0;overflow:hidden}.bar i{display:block;height:100%;background:var(--brand);width:0}
 nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 nav button{border:1px solid var(--strong);background:var(--card);color:var(--text);border-radius:999px;padding:5px 12px;cursor:pointer;font:inherit;font-size:14px}
+nav button{display:inline-flex;align-items:center;gap:7px}nav button img{width:16px;height:16px;object-fit:contain}
 nav button.on{border-color:var(--brand);color:var(--brand-text);background:var(--okbg);font-weight:600}
 main{padding:16px}.tip{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
@@ -169,7 +170,8 @@ function render() {
   for (const e of DATA.engines) {
     const mine = tasks.filter(t => t.engine === e), n = mine.filter(t => store[t.key]).length;
     const b = document.createElement("button");
-    b.textContent = DATA.info[e].name + " " + n + "/" + mine.length;
+    if (DATA.info[e].logo) { const i = document.createElement("img"); i.src = DATA.info[e].logo; i.alt = ""; b.appendChild(i); }
+    b.append(DATA.info[e].name + " " + n + "/" + mine.length);
     if (e === current) b.className = "on";
     b.onclick = () => { current = e; render(); window.scrollTo(0, 0); };
     tabs.appendChild(b);
@@ -266,6 +268,7 @@ def main():
         "samples": max(1, args.samples),
         "engines": engines,
         "info": {e: {"name": ENGINES[e]["name"], "url": ENGINES[e]["url"], "prefill": ENGINES[e]["prefill"],
+                     "logo": g.engine_logo(e),
                      "none_option": ENGINES[e].get("none_option", False), "private": ENGINES[e]["private"][lang]}
                  for e in engines},
         "questions": [{"id": qid, "question": q["question"], "buying": q["buying"]}
