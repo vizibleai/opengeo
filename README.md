@@ -1,12 +1,31 @@
-# OpenGEO
+<p align="center">
+  <img src="assets/banner.png" alt="OpenGEO by Vizible AI: find out if AI recommends your brand, and what to fix first. A free, open-source GEO audit your coding agent runs. No API keys, no MCP, no connectors, MIT licensed." width="100%">
+</p>
 
-English · [Français](README.fr.md)
+<p align="center">
+  <b>English</b> · <a href="README.fr.md">Français</a> · <a href="knowledge/README.md">Knowledge base</a> · <a href="knowledge/case-studies/vizible-ai.md">Case study</a>
+</p>
+
+# OpenGEO
 
 Free, open-source GEO for everyone: find out whether ChatGPT, Gemini, Perplexity, Copilot and Google AI recommend your brand when buyers ask for what you sell, why they pick your competitors instead, and what to fix first.
 
 OpenGEO is a skill your coding agent runs. It does a complete GEO (generative engine optimization) audit of your brand and ends with a ranked fix list, drafts ready to ship and a report you can send to your boss or your client.
 
 **No API keys. No MCP. No connectors. No paid tools. No account.** It runs on what you already have: your agent, its built-in web search, Python 3 and your browser. MIT licensed.
+
+## Quick start
+
+In Claude Code:
+
+```
+/plugin marketplace add vizibleai/opengeo
+/plugin install opengeo@vizibleai
+```
+
+Then ask: **"run an OpenGEO audit for example.com"**. The agent asks once for what it can't find on your site, shows you the questions before collecting anything, and tells you how long each step takes.
+
+You need Claude Code, Python 3 and a web browser. Nothing else.
 
 ## What it does
 
@@ -24,14 +43,21 @@ OpenGEO is a skill your coding agent runs. It does a complete GEO (generative en
 | **Fixes** | A ranked fix list where every action points to its evidence, then drafts: answer pages, comparison pages, correction and listing emails, plus ready-to-paste robots.txt, llms.txt and schema. |
 | **Rerun** | Keeps everything, so you can ask the same questions in a few weeks and see exactly what moved. |
 
-## Install (Claude Code)
+## What you get
 
-```
-/plugin marketplace add vizibleai/opengeo
-/plugin install opengeo@vizibleai
-```
+**A collection page that does the tedious part.** One click opens each question in ChatGPT, Perplexity, Google AI Mode or AI Overviews, already typed (ChatGPT in a temporary chat). One paste saves the answer, links to sources included. Gemini and Copilot take a paste of the question. Nothing leaves your browser.
 
-Then ask: "run an OpenGEO audit for example.com", or type `/opengeo:opengeo`.
+<p align="center"><img src="assets/collect.png" alt="The OpenGEO collection page: one button per question and engine, a box to paste each answer, progress per engine." width="85%"></p>
+
+**A report you can send.** One HTML file, offline, with the numbers that matter: recommended vs merely named, first place, share of voice against each competitor, results by engine, the gap between category words and buyer words, the sources AI trusts, and the GEO score of your pages. Then the ranked fix list, each fix tied to its evidence.
+
+<p align="center"><img src="assets/report.png" alt="An example OpenGEO report for an invented brand: key numbers, share of voice, results by AI engine, category vs buyer words, sources by type." width="85%"></p>
+
+<p align="center"><sub>Example for an invented brand. Numbers are illustrative.</sub></p>
+
+## Install
+
+In Claude Code, `/plugin marketplace add vizibleai/opengeo` then `/plugin install opengeo@vizibleai`, and ask for an audit or type `/opengeo:opengeo`.
 
 From your terminal:
 

@@ -39,10 +39,10 @@ SOURCE_LABELS = {
 }
 
 CSS = """
-:root{--bg:#fafaf8;--card:#fff;--text:#1c1c1a;--muted:#6b6b66;--line:#e4e4df;--accent:#1f5eff;--you:#e8590c;--soft:#eef2ff}
-@media (prefers-color-scheme:dark){:root{--bg:#131313;--card:#1c1c1c;--text:#ececea;--muted:#a3a39d;--line:#323232;--accent:#7aa2ff;--you:#ff8a4c;--soft:#1d2433}}
+:root{--bg:#FFFFFF;--card:#FFFFFF;--text:#111827;--muted:#6B7280;--line:rgba(17,24,39,.08);--accent:#15803D;--brand:#22C55E;--neutral:#C4C9D1;--track:#F3F4F6;--soft:#F9FAFB}
+@media (prefers-color-scheme:dark){:root{--bg:#0B0F14;--card:#111827;--text:#F3F4F6;--muted:#9CA3AF;--line:rgba(255,255,255,.08);--accent:#4ADE80;--brand:#22C55E;--neutral:#4B5563;--track:#1F2937;--soft:#1F2937}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 .wrap{max-width:920px;margin:0 auto;padding:32px 16px 64px}
 h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:22px;margin:40px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
 h3{font-size:18px;margin:24px 0 6px}a{color:var(--accent)}p,li{max-width:72ch}
@@ -57,7 +57,7 @@ code{font:13px ui-monospace,Menlo,monospace;background:var(--soft);padding:1px 4
 .chart{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .chart h4{margin:0 0 8px;font-size:15px}svg{width:100%;height:auto;display:block}
 svg text{fill:var(--text);font:13px system-ui,sans-serif}svg .val{fill:var(--muted)}
-svg .bar{fill:var(--accent)}svg .you{fill:var(--you)}svg .track{fill:var(--line)}
+svg .bar{fill:var(--neutral)}svg .brand,svg .you{fill:var(--brand)}svg .track{fill:var(--track)}
 .muted{color:var(--muted)}footer{margin-top:48px;color:var(--muted);font-size:13px}
 @media print{body{background:#fff}.chart,.tile{break-inside:avoid}h2{break-after:avoid}}
 """
@@ -143,8 +143,8 @@ def markdown(md):
 
 # ---------------------------------------------------------------- charts
 
-def bars(rows, you=None, unit="%", maximum=None):
-    """Horizontal bar chart. rows: [(label, value, display)]."""
+def bars(rows, you=None, unit="%", maximum=None, brand=False):
+    """Horizontal bar chart. rows: [(label, value, display)]. The brand's own bars are green, others grey."""
     if not rows:
         return ""
     maximum = maximum or max(v for _, v, _ in rows) or 1
@@ -154,7 +154,7 @@ def bars(rows, you=None, unit="%", maximum=None):
     for i, (label, value, display) in enumerate(rows):
         y = i * h + 4
         w = max(0, bar_w * value / maximum)
-        cls = "you" if you and label == you else "bar"
+        cls = "you" if (you and label == you) or brand else "bar"
         short = label if len(label) <= 20 else label[:19] + "…"
         parts.append(f'<text x="{label_w - 8}" y="{y + 14}" text-anchor="end">{html.escape(short)}</text>')
         parts.append(f'<rect class="track" x="{label_w}" y="{y + 3}" width="{bar_w}" height="14" rx="3"/>')
@@ -213,7 +213,7 @@ def dashboard(results, pages, lang):
             rows.append((name, v, f"{v}%"))
     any_filled = any(es["recommended_filled"] for es in results["summary"]["by_engine"].values())
     out.append(chart(f'{L["by_engine"]} · {(L["recommended"] if any_filled else L["mentioned"]).lower()}',
-                     bars(rows, maximum=100)))
+                     bars(rows, maximum=100, brand=True)))
 
     rows = []
     for key in ("category", "buyer"):
@@ -221,7 +221,7 @@ def dashboard(results, pages, lang):
         if w:
             v = pct(w["recommended"], w["recommended_filled"]) if w["recommended_filled"] else pct(w["mentioned"], w["answers"])
             rows.append((L[key], v, f"{v}%"))
-    out.append(chart(L["words"], bars(rows, maximum=100)))
+    out.append(chart(L["words"], bars(rows, maximum=100, brand=True)))
 
     types = results.get("sources", {}).get("by_type", {})
     if types:
@@ -233,7 +233,7 @@ def dashboard(results, pages, lang):
         scored = [p for p in pages.get("pages", []) if not p.get("blocked")]
         rows = [(re.sub(r"^https?://[^/]+", "", p["url"]) or "/", p["score"], f"{p['score']}/100")
                 for p in sorted(scored, key=lambda p: p["score"])[:12]]
-        out.append(chart(L["pages"], bars(rows, maximum=100)))
+        out.append(chart(L["pages"], bars(rows, maximum=100, brand=True)))
     out.append("</div>")
     return "\n".join(out)
 
