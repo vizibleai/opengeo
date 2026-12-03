@@ -1,9 +1,21 @@
 {
   "name": "opengeo",
-  "version": "1.0.0",
-  "description": "OpenGEO: a free GEO audit of your brand. Finds the questions buyers ask AI, who ChatGPT, Gemini, Perplexity, Copilot and Google AI recommend instead of you, which sources they trust, what they get wrong, and what to fix first. No API keys.",
-  "author": { "name": "Vizible AI", "url": "https://vizibleai.com" },
+  "version": "2.0.0",
+  "description": "OpenGEO: a free GEO audit of your brand. Follows the GEO chain behind every AI answer (read, found, cited, lifted, recommended) across ChatGPT, Gemini, Perplexity, Copilot and Google AI, shows the link where your brand drops out for each buyer question, and fixes that link first. Records the searches Claude runs. No API keys.",
+  "author": {
+    "name": "Vizible AI",
+    "url": "https://vizibleai.com"
+  },
   "homepage": "https://github.com/vizibleai/opengeo",
   "license": "MIT",
-  "keywords": ["geo", "generative engine optimization", "aeo", "ai search", "chatgpt", "ai overviews", "llm visibility"]
+  "keywords": [
+    "geo",
+    "generative engine optimization",
+    "geo chain",
+    "ai search",
+    "chatgpt",
+    "ai overviews",
+    "llm visibility",
+    "citations"
+  ]
 }

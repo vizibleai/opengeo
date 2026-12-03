@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Ask Claude every question, each in a fresh Claude Code run from an empty folder.
+"""Ask Claude every question, each in a fresh Claude Code run from an empty folder, and keep its
+search trail: the web searches it ran, the results each one returned and the pages it opened.
 
 Usage:
   python3 -I collect_claude.py geo [--samples 3] [--parallel 4] [--to geo/answers] [--engine claude]
+
+Each answer is saved as <answers>/claude/<id>.md, and its trail next to it as <id>.trail.json.
+The trail is what makes the "found" link of the GEO chain measurable: whether the brand's pages
+came up in the searches Claude ran before it wrote the answer.
 
 Uses the `claude` command the user already has: no API key. Each run starts in a new
 empty temporary folder, without skills, MCP servers, auto-memory, the user's settings,
@@ -93,22 +98,80 @@ def email_gives_away(email, brand):
     return ""
 
 
-def ask(question, timeout, suffix=SUFFIX, tools=WEB_TOOLS, exe="claude", system=ANSWER_AS_ANYONE):
+def _result_urls(results):
+    """URLs in a WebSearch result: a list of {"content": [{"title", "url"}]} blocks and text."""
+    urls = []
+    for block in results or []:
+        items = block.get("content") if isinstance(block, dict) else None
+        for item in items if isinstance(items, list) else []:
+            if isinstance(item, dict) and isinstance(item.get("url"), str):
+                urls.append(item["url"])
+    return urls
+
+
+def read_stream(stdout):
+    """(answer text, trail) from `claude -p --output-format stream-json` output.
+
+    trail = {"searches": [{"query", "results": [url, ...]}], "opened": [{"url", "status"}]}.
+    Output that isn't a JSON stream (an older Claude Code) is the answer itself, with no trail.
+    """
+    events = []
+    for line in stdout.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            events.append(json.loads(line))
+        except ValueError:
+            continue
+    if not any(e.get("type") == "result" for e in events if isinstance(e, dict)):
+        return stdout.strip(), None
+    answer, error = "", ""
+    trail = {"searches": [], "opened": []}
+    for e in events:
+        if not isinstance(e, dict):
+            continue
+        if e.get("type") == "result":
+            if e.get("is_error"):
+                error = str(e.get("result") or e.get("subtype") or "error")
+            else:
+                answer = str(e.get("result") or "").strip()
+        tool = e.get("tool_use_result") if e.get("type") == "user" else None
+        if isinstance(tool, dict):
+            if "query" in tool and "results" in tool:
+                trail["searches"].append({"query": str(tool["query"]), "results": _result_urls(tool["results"])})
+            elif isinstance(tool.get("url"), str):
+                trail["opened"].append({"url": tool["url"], "status": tool.get("code")})
+    if error and not answer:
+        return "", {"error": error}
+    return answer, trail
+
+
+def ask(question, timeout, suffix=SUFFIX, tools=WEB_TOOLS, exe="claude", system=ANSWER_AS_ANYONE, trail=False):
+    """(answer, error or stderr, trail or None). With trail=True the run streams its events, so the
+    searches and opened pages can be kept."""
     # The folder's name is visible to the model: a neutral temporary name, nothing about the audit.
     work = tempfile.mkdtemp()
     try:
         cmd = [exe, "-p", question + suffix] + tool_flags(tools) + ISOLATION_FLAGS
         if system:
             cmd += ["--append-system-prompt", system]
+        if trail:
+            cmd += ["--output-format", "stream-json", "--verbose"]
         proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=timeout, env=clean_env())
         if proc.returncode != 0:  # "Not logged in", a refused option...: an error, never an answer
-            return "", (proc.stderr.strip() or proc.stdout.strip() or f"exit code {proc.returncode}")[-300:]
-        return proc.stdout.strip(), proc.stderr.strip()[-300:]
+            return "", (proc.stderr.strip() or proc.stdout.strip() or f"exit code {proc.returncode}")[-300:], None
+        if not trail:
+            return proc.stdout.strip(), proc.stderr.strip()[-300:], None
+        answer, found = read_stream(proc.stdout)
+        if found and "error" in found:
+            return "", found["error"][-300:], None
+        return answer, proc.stderr.strip()[-300:], found
     except subprocess.TimeoutExpired:
-        return "", "timed out"
+        return "", "timed out", None
     except OSError as e:  # the command can't be started (moved, not executable...)
-        return "", f"could not start claude: {e}"
+        return "", f"could not start claude: {e}", None
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -165,7 +228,7 @@ def main():
     if leak:
         print(f"Warning: the account email {email} names {leak}. Label the Claude answers 'knows the brand'.")
     # The probe gets no instruction to ignore the account: it checks what Claude knows on its own.
-    probe, err = ask(PROBE, 180, suffix="", tools="", exe=exe, system="")
+    probe, err, _ = ask(PROBE, 180, suffix="", tools="", exe=exe, system="")
     if not probe:
         if re.search(r"unknown option|unknown argument|invalid value|not recognized", err, re.I):
             sys.exit("This version of Claude Code is too old for the isolation OpenGEO needs. Update it "
@@ -189,15 +252,19 @@ def main():
     print(f"{len(jobs)} answers to collect from Claude ({len(questions)} questions), {args.parallel} at a time.")
     failed = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.parallel)) as pool:
-        futures = {pool.submit(ask, question, args.timeout, exe=exe): (qid, s, path) for qid, s, question, path in jobs}
+        futures = {pool.submit(ask, question, args.timeout, exe=exe, trail=True): (qid, s, path)
+                   for qid, s, question, path in jobs}
         for future in concurrent.futures.as_completed(futures):
             qid, s, path = futures[future]
-            text, err = future.result()
+            text, err, trail = future.result()
             label = qid + (f"-{s}" if s > 1 else "")
             if text:
                 with open(path, "w", encoding="utf-8") as fh:
                     fh.write(text + "\n")
-                print(f"  {label}: {len(text)} characters")
+                if trail:
+                    g.save_json(path[:-3] + ".trail.json", trail)
+                searched = f", {len(trail['searches'])} searches" if trail else ""
+                print(f"  {label}: {len(text)} characters{searched}")
             else:
                 failed.append(label)
                 print(f"  {label}: no answer ({err or 'empty'})")

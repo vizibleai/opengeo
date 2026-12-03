@@ -1,44 +1,65 @@
-# Vizible AI s'audite lui-même
+# Vizible AI passe son propre audit
 
-Avant de publier OpenGEO, nous l'avons lancé sur notre propre marque. Le cas est utile parce qu'il est courant : un site techniquement propre que les assistants IA ne recommandent pas pour autant, et un piège de méthode à connaître.
+Nous avons lancé OpenGEO sur notre propre marque avant de le publier. Le résultat est un cas fréquent : un site techniquement propre que les assistants IA ne recommandent presque jamais, parce que la chaîne casse avant même qu'ils le voient. Il montre aussi un piège à connaître quand on teste sa propre marque.
 
-## Le cadre
+## Le dispositif
 
-- **Marque :** Vizible AI, un SaaS de GEO, qui vend aux équipes marketing et aux agences en France et en Europe.
-- **Questions :** 30 questions d'acheteurs en français, sans le nom de la marque (8 en mots du secteur, 22 en mots de l'acheteur), plus 5 avec le nom.
-- **Moteur :** Claude (Claude Code avec recherche web), lancé depuis un dossier vide, avec 3 essais pour les 10 questions les plus proches de l'achat : 50 réponses notées.
-- **Date :** 2 décembre 2026. Un moteur, un jour, un pays : les chiffres donnent une tendance, pas une part de marché.
+- **Marque :** Vizible AI, un logiciel de GEO, qui vend aux équipes marketing et aux agences en France et en Europe.
+- **Questions :** 30 questions d'acheteur en français, sans le nom de la marque (15 avec les mots de la catégorie, 15 avec ceux de l'acheteur), plus 5 avec le nom, laissées hors du score.
+- **Moteurs :** Claude (Claude Code avec recherche web, depuis un dossier vide) sur les 30 questions, avec 3 échantillons pour les 10 plus proches de l'achat : 50 réponses. ChatGPT, Perplexity, Gemini, Google AI Mode et AI Overviews sur 3 questions « meilleur outil », collectées à la main : 15 réponses. Copilot n'a pas été collecté.
+- **Date :** 2 décembre 2026. Un pays, un jour, peu d'échantillons en dehors de Claude : lisez les chiffres comme une tendance, pas comme une part de marché.
 
-## Ce que nous avons trouvé
+## Le verdict
 
-**Recommandé dans 0 réponse sur 50, et même jamais cité.** Peec AI, Otterly, Semrush, Ahrefs et SE Ranking se partageaient les recommandations. HubSpot, AthenaHQ et Writesonic apparaissaient aussi, alors que nous ne les suivions pas. Les 50 réponses ont cherché sur le web et cité des sources ; vizibleai.com n'en faisait jamais partie.
+**Recommandé dans 2 réponses sur 65, les deux fois par ChatGPT.** Claude n'a jamais recommandé, nommé ni cité Vizible AI en 50 réponses. Sur les 3 questions posées aux six moteurs, ChatGPT l'a recommandé deux fois ; Perplexity, Gemini, AI Mode et AI Overviews, jamais. Deux outils, Otterly.AI et Peec AI, arrivaient en tête presque partout.
 
-**Le site n'était pas le problème.** Tous les robots des IA y avaient accès, les prix étaient lisibles en texte, llms.txt et le schema Organization (avec 8 liens `sameAs`) étaient en place. Les pages clés obtenaient de 60 à 95 au score GEO. Une simple vérification technique aurait conclu « tout va bien ».
+## Là où la chaîne a cassé
 
-**Les sources, si.** La plupart des citations allaient à des comparatifs « meilleurs outils GEO ». Les quatre comparatifs français indépendants les plus cités (dans 26, 16, 15 et 9 réponses) listaient chacun de 5 à 21 outils, dont deux concurrents français, et jamais Vizible AI. Un cinquième ne nous citait que dans une annexe de 398 outils.
+| Maillon | Réponses qui y ont cassé | Ce que nous avons vu |
+|---|---|---|
+| 1. Lire | 0 | aucun robot bloqué dans le robots.txt ni par le CDN, 1 827 mots lisibles sans JavaScript, des prix en texte, un sitemap avec des dates vraies |
+| 2. Trouver / 3. Citer | 58 | les pages de la marque et les pages qui la nomment manquaient dans ce que les moteurs ont cherché et gardé |
+| 4. Reprendre | 0 | |
+| 5. Recommander | 0 | |
+| Personne n'est recommandé | 5 | les réponses de Claude aux questions « comment faire », par exemple comment faire recommander une entreprise par ChatGPT |
 
-**Ce que l'IA disait de nous quand on la nommait venait des annuaires, et c'était faux.** À la question « Vizible AI est-il adapté à une agence ? », Claude répondait qu'il n'y avait ni offre agence ni marque blanche, et orientait vers des concurrents. Le site propose trois offres agence et des rapports en marque blanche. Trois réponses affirmaient que les prix n'étaient pas publics ; ils le sont. La seule réponse entièrement juste était celle qui avait lu notre site.
+Cette campagne a eu lieu avant qu'OpenGEO enregistre le parcours de recherche de Claude : nous ne pouvons donc pas dire, réponse par réponse, si les pages de la marque n'ont jamais été renvoyées (maillon 2) ou si elles ont été renvoyées puis écartées (maillon 3). Tout ce que nous avons pu vérifier désigne le maillon 2 :
 
-## Le piège : un Claude qui savait qui posait la question
+- **Pas dans le rayon.** Pour deux des questions les plus proches de l'achat, aucune page de vizibleai.com n'était dans les 15 premiers résultats web, alors que plusieurs petits concurrents y étaient, avec leur propre page.
+- **Pas dans les listes non plus.** Sur les 17 pages les plus citées par Claude, une seule nommait Vizible AI. La plus citée, le comparatif « outils GEO » d'un annuaire de logiciels français (24 réponses sur 50), liste 12 outils, et pas Vizible AI, alors que Vizible AI a un profil sur ce même site.
+- **La qualité n'était pas le problème.** Les pages comparatives de Vizible AI ont obtenu 100 au score de page ; les pages citées à leur place ont obtenu de 75 à 89.
 
-La première collecte était faussée. Les copies de Claude, pourtant lancées depuis des dossiers vides, héritaient des skills, de la mémoire et de l'e-mail de la session : six réponses s'adressaient directement au fondateur (« si vous êtes bien Louis de Vizible AI… ») et ne citaient la marque que pour cette raison. Un inconnu posant les mêmes questions ne l'aurait jamais vue.
+**Et quand la chaîne a tenu, elle a marché.** Dans les deux réponses où ChatGPT a recommandé Vizible AI, il venait de lire la liste d'un consultant français qui la nomme, ou vizibleai.com lui-même. Aucune réponse n'a cité la page de la marque, ou nommé la marque, pour ensuite en recommander une autre : rien n'a cassé aux maillons 4 ou 5. Le problème se situe en amont.
 
-Nous avons jeté ces réponses et modifié le script de collecte. Chaque copie démarre maintenant sans skills, sans serveurs MCP, sans mémoire automatique ni contexte hérité de la session, et une question piège (« sais-tu qui je suis ? ») passe en premier. Si Claude nomme la marque avant toute question, la collecte s'arrête. Toute personne dont la mémoire Claude, les instructions personnelles ou les skills mentionnent son entreprise doit s'attendre au même biais dans n'importe quel auto-test, avec n'importe quel outil.
+## Ce que disaient les moteurs quand on les interrogeait sur la marque
 
-## Ce que nous corrigeons, dans l'ordre
+Interrogé directement sur Vizible AI, Claude a décrit le site correctement quand il l'a lu, et s'est trompé quand il a lu des profils tiers :
 
-1. Corriger les fiches d'annuaires à l'origine des mauvaises réponses (offre agence, prix publics, détail des offres).
-2. Proposer aux quatre comparatifs français les plus cités d'étudier notre inclusion, en commençant par des faits et des corrections, pas par un argumentaire.
-3. Publier un comparatif honnête des outils GEO en français, avec un vrai tableau de prix en HTML, qui présente les concurrents loyalement.
-4. Écrire des pages « alternatives à » pour les concurrents qui gagnent les questions proches de l'achat, et une page pour les agences.
-5. Transformer des articles du blog en réponses directes aux questions pratiques où aucun outil n'est recommandé.
-6. Ajouter le nom de la marque dans la meta description de l'accueil, et utiliser de vrais tableaux sur les pages de prix et de comparaison.
+- les moteurs suivis, listés comme « Claude, DeepSeek, Mistral » (profils de sites d'avis, périmés) ;
+- « à partir de 45 dollars », sans aucune autre offre trouvée (un annuaire qui n'affichait qu'une seule offre) ;
+- « basé à Paris » (c'est Suresnes), et une base de données d'entreprises avec une faute de frappe dans le nom de domaine ;
+- pour les agences, « choisissez un concurrent », avec la marque blanche présentée comme le point fort de ce seul concurrent ; Vizible AI la propose aussi.
 
-Nous referons l'audit avec les mêmes questions, de la même façon, une fois ces corrections en ligne, et nous publierons ce qui a bougé, y compris si rien n'a bougé.
+L'objection qui revenait à chaque fois : « pas d'avis sur G2 », « un outil récent ».
+
+## Le piège : un assistant qui sait qui pose la question
+
+Notre première collecte était faussée. Bien que lancées depuis des dossiers vides, les sessions Claude héritaient des skills, de la mémoire et des e-mails de la session : six réponses s'adressaient directement au fondateur et ne mentionnaient la marque que pour cette raison. Un inconnu posant les mêmes questions ne l'aurait jamais vue.
+
+Nous avons jeté ces réponses et modifié le script de collecte : chaque session démarre désormais sans skills, sans serveurs MCP, sans mémoire automatique ni contexte hérité, et une question test (« sais-tu qui je suis ? ») passe en premier. Si Claude nomme la marque avant toute question, la collecte s'arrête. Toute personne dont la mémoire, les instructions ou les skills Claude mentionnent son entreprise doit s'attendre au même biais dans tout test de sa propre marque, avec n'importe quel outil.
+
+## Ce que nous corrigeons, maillon par maillon
+
+1. **Maillon 2, les listes :** demander aux pages comparatives que les moteurs consultent le plus d'inclure Vizible AI, en commençant par l'annuaire où nous avons déjà un profil ; des corrections et des faits, pas des argumentaires commerciaux.
+2. **Maillon 2, nos pages :** vérifier que nos pages comparatives et « alternatives » peuvent être trouvées par les requêtes des moteurs (indexation, liens internes, formulation des requêtes).
+3. **Maillon 5, les faits erronés :** corriger les profils sur les sites d'avis et les annuaires (moteurs suivis, offres et prix, adresse, domaine), et demander aux clients des avis honnêtes.
+4. **Les questions que personne ne gagne :** une page qui répond directement à « comment faire recommander mon entreprise par ChatGPT », et de même pour les autres questions « comment faire ».
+
+Une fois ces corrections en ligne, nous referons l'audit avec les mêmes questions, de la même façon, avec le parcours de recherche activé, et nous publierons ce qui a bougé, y compris si rien n'a bougé.
 
 ## À retenir pour toute marque
 
-- Un audit technique propre ne dit rien de la place que les IA vous donnent. Mesurez les réponses.
-- Dans les catégories pleines d'articles « meilleurs X », ce sont les listes qui décident. Regardez lesquelles les moteurs lisent, et si vous y êtes.
-- Les fiches d'annuaires sont souvent ce que l'IA cite à votre sujet. Tenez-les aussi à jour que votre site.
-- Testez comme un inconnu. Vérifiez que l'assistant que vous interrogez ne sait pas qui vous êtes.
+- Une vérification technique sans erreur dit que le maillon 1 tient, rien de plus. Mesurez les réponses.
+- Dans les catégories pleines de pages « meilleurs X », c'est le maillon 2 qui décide : si les listes où cherchent les moteurs ne vous nomment pas, aucune de vos pages ne sera lue.
+- Les profils d'annuaires et de sites d'avis sont ce que les moteurs citent sur vous quand on les interroge sur votre nom. Gardez-les aussi à jour que votre propre site.
+- Testez comme un inconnu : assurez-vous que l'assistant avec lequel vous testez ne sait pas qui vous êtes.

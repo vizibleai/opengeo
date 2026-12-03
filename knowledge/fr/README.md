@@ -1,34 +1,45 @@
 # Base de connaissances OpenGEO
 
-La méthode derrière le skill OpenGEO, et des guides pratiques pas à pas. Tout ici fonctionne sans le skill : lisez-le, copiez-le, utilisez-le pour votre propre marque ou pour vos clients. La version anglaise est dans [le dossier parent](../README.md).
+La méthode derrière le skill OpenGEO, organisée autour de la chaîne GEO : les cinq maillons entre la question d'un acheteur et un assistant IA qui recommande une marque. Tout ici fonctionne sans le skill : lisez-le, copiez-le, utilisez-le pour votre marque ou pour vos clients. La version anglaise est dans [le dossier parent](../README.md).
 
-## Méthode
+## Par où commencer
 
-| Page | Ce qu'elle couvre |
+[La chaîne GEO](the-geo-chain.md) : les réponses avec recherche et les réponses de mémoire, les cinq maillons, l'index dans lequel cherche chaque moteur, et pourquoi un diagnostic par maillon vaut mieux qu'un score.
+
+## Les cinq maillons
+
+| Maillon | La question à laquelle il répond |
 |---|---|
-| [Comment se construisent les réponses des IA](method/how-ai-answers-are-built.md) | mémoire ou recherche, l'index qu'utilise chaque moteur, de quoi est faite une réponse issue d'une recherche |
-| [Mesurer sans se raconter d'histoires](method/measuring-honestly.md) | le bruit, les échantillons, la personnalisation, les fausses conclusions à éviter |
-| [Décider quoi corriger](method/deciding-what-to-fix.md) | de « pourquoi chaque question a été perdue » à une liste de corrections classées |
-| [Suivre dans le temps](method/tracking-over-time.md) | le nouvel audit, le journal des mises en ligne, ce qu'il faut surveiller |
+| [1. Lire](links/1-read.md) | les robots des moteurs peuvent-ils récupérer les pages de la marque et en voir le texte ? |
+| [2. Trouver](links/2-found.md) | les recherches des moteurs renvoient-elles des pages qui parlent de la marque ? |
+| [3. Citer](links/3-cited.md) | le moteur garde-t-il ces pages comme sources ? |
+| [4. Reprendre](links/4-lifted.md) | les passages qu'il reprend contiennent-ils la marque et la raison de la choisir ? |
+| [5. Recommander](links/5-recommended.md) | met-il la marque en avant, avec les bons faits ? |
 
-Les guides du skill (en anglais) approfondissent chaque étape : [les questions](../../skills/opengeo/references/questions.md), [la collecte](../../skills/opengeo/references/collect.md), [le score](../../skills/opengeo/references/scoring.md), [les sources](../../skills/opengeo/references/sources.md), [le site](../../skills/opengeo/references/site.md), [les corrections](../../skills/opengeo/references/fixes.md), [la mesure](../../skills/opengeo/references/measure.md), [les types d'activité](../../skills/opengeo/references/tracks.md).
+Chaque guide explique comment tester le maillon à la main, ce qui le casse, comment le réparer, et comment savoir que la correction a marché.
 
-## Guides pratiques
+## Par type d'activité
+
+| Guide | Pour |
+|---|---|
+| [Commerces locaux](by-business/local-businesses.md) | vous vendez dans un seul lieu, ou dans quelques-uns |
+| [Boutiques en ligne](by-business/online-shops.md) | vous vendez des produits en ligne |
+
+## En pratique
 
 | Guide | Quand |
 |---|---|
-| [La première heure : 15 vérifications, sans outil](playbooks/first-hour-checklist.md) | vous avez une heure |
-| [Des pages qui répondent à une question d'acheteur](playbooks/answer-pages.md) | les questions que personne ne gagne, ou dont vous êtes absent |
-| [Pages de comparaison et d'alternatives](playbooks/comparison-pages.md) | vos concurrents gagnent les questions « X ou Y » et « alternatives » |
-| [Apparaître sur les pages que citent les IA](playbooks/third-party-sources.md) | les listes, forums, vidéos et sites d'avis nomment vos concurrents, pas vous |
-| [Corriger ce que les IA disent de faux sur vous](playbooks/fixing-wrong-facts.md) | des prix faux, un ancien positionnement, un homonyme |
-| [Le GEO pour les commerces locaux](playbooks/local-businesses.md) | vous vendez dans un seul lieu ou dans quelques-uns |
-| [Le GEO pour les boutiques en ligne](playbooks/online-shops.md) | vous vendez des produits en ligne |
+| [Le diagnostic en une heure](practice/one-hour-check.md) | vous avez une heure et un navigateur |
+| [Des chiffres honnêtes](practice/honest-numbers.md) | avant de tirer une conclusion de réponses d'IA |
+| [L'ordre des corrections](practice/fix-order.md) | vous avez plus de corrections que de temps |
+| [Refaire l'audit](practice/rerunning.md) | les corrections sont en ligne, et vous voulez savoir ce qui a bougé |
 
-## Études de cas
+## Étude de cas
 
 | Cas | Ce qu'il montre |
 |---|---|
-| [Vizible AI s'audite elle-même](case-studies/vizible-ai.md) | un site propre et explorable que les IA ne recommandent pourtant pas : ce que l'audit a trouvé et ce que nous corrigeons |
+| [Vizible AI passe son propre audit](case-studies/vizible-ai.md) | un site propre que l'IA ne recommande presque jamais : la chaîne casse à trouver, avant même que le site soit lu |
 
-Les contributions sont les bienvenues : des corrections quand un moteur change de fonctionnement, de nouveaux guides pratiques, des traductions. Gardez des exemples inventés ou anonymisés, sauf si l'entreprise a accepté d'être nommée.
+Les guides du skill vont plus loin sur chaque partie (ils sont en anglais) : [la chaîne et le diagnostic](../../skills/opengeo/references/chain.md), [les questions](../../skills/opengeo/references/questions.md), [la collecte](../../skills/opengeo/references/collect.md), [les sources](../../skills/opengeo/references/sources.md), [le site](../../skills/opengeo/references/site.md), [les corrections](../../skills/opengeo/references/fixes.md), [la mesure](../../skills/opengeo/references/measure.md), [les types d'activité](../../skills/opengeo/references/tracks.md).
+
+Les contributions sont les bienvenues : corrections quand un moteur change de fonctionnement, nouveaux guides, traductions. Gardez des exemples inventés ou anonymisés, sauf si l'entreprise a accepté d'être nommée.

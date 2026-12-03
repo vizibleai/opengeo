@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
-"""Score AI answers: who is named, in what order, which sources are cited. Standard library only.
+"""Score AI answers along the GEO chain. Standard library only.
 
 Usage:
   python3 -I score_answers.py geo [--answers geo/answers]
 
-Reads geo/brand.json, geo/questions.md and every answer in geo/answers/<engine>/<id>.md
-(extra samples: <id>-2.md, <id>-3.md). Writes geo/results.json, or
+Reads geo/brand.json, geo/questions.md, every answer in geo/answers/<engine>/<id>.md (extra
+samples: <id>-2.md, <id>-3.md), the search trail saved next to Claude's answers
+(<id>.trail.json) and, when present, geo/site.json. Writes geo/results.json, or
 geo/results-<folder>.json for another answers folder.
 
-The script finds names and links; it can't tell a recommendation from a warning. After the
-first run, fill in each answer's "recommended", "tone" and "lost_because" in results.json
-(see references/scoring.md). Rerunning keeps everything you filled in, including your
-corrections to "source_types_manual", and adds the numbers that depend on them.
+For each answer it finds who is named and in what order, which sources are cited, whether the
+brand's pages came up in the engine's own searches, and, once you have filled in who the answer
+recommends, the link of the GEO chain where the brand dropped out ("breaks_at"):
+
+  read -> found -> cited -> lifted -> recommended
+
+The script finds names, links and searches; it can't tell a recommendation from a warning. After
+the first run, fill in each answer's "recommended" and "tone" in results.json (see
+references/chain.md), then run it again. You can overrule any "breaks_at"; your value is kept,
+like everything else you fill in, including your corrections to "source_types_manual".
 """
 import argparse
 import collections
@@ -25,8 +32,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geolib as g  # noqa: E402
 
 NO_ANSWER = "[no answer shown]"
-HAND_FIELDS = ("recommended", "tone", "tone_quote", "lost_because", "notes")
-LOST_REASONS = {"open_ground", "absent", "cited_not_picked", "named_not_picked", "wrong_facts", "bad_tone"}
+HAND_FIELDS = ("recommended", "tone", "tone_quote", "notes")
+# The GEO chain, in the order an answer is built. "unclaimed": the answer recommends no brand at all.
+CHAIN = ("read", "found", "cited", "lifted", "recommended")
+BREAKS = set(CHAIN) | {"unclaimed"}
+# The crawlers (robots.txt names) an engine needs to read a site when it answers.
+ENGINE_CRAWLERS = {
+    "claude": ["Claude-SearchBot", "Claude-User"], "claude-app": ["Claude-SearchBot", "Claude-User"],
+    "chatgpt": ["OAI-SearchBot", "ChatGPT-User"], "perplexity": ["PerplexityBot", "Perplexity-User"],
+    "gemini": ["Googlebot", "Google-Extended"], "aimode": ["Googlebot"], "aioverview": ["Googlebot"],
+    "copilot": ["Bingbot"], "mistral": ["MistralAI-User"],
+}
 TONES = {"positive", "neutral", "negative"}
 ENGINE_NAMES = {"claude": "Claude", "chatgpt": "ChatGPT", "gemini": "Gemini", "perplexity": "Perplexity",
                 "copilot": "Copilot", "aimode": "Google AI Mode", "aioverview": "AI Overviews",
@@ -164,8 +180,58 @@ def source_type(url, brand_info, manual):
     return "other"
 
 
+def unreadable(site, engine):
+    """Why this engine can't read the brand's site, from site.json; "" when it can or nothing is known."""
+    if not site:
+        return ""
+    home = site.get("homepage") or {}
+    if home.get("noindex"):
+        return "the homepage is noindex"
+    if home.get("status") == 200 and isinstance(home.get("words"), int) and home["words"] < 50:
+        return "the homepage has almost no text without JavaScript"
+    agents = (site.get("robots_txt") or {}).get("agents") or {}
+    cdn = (site.get("cdn") or {}).get("results") or {}
+    for agent in ENGINE_CRAWLERS.get(engine, []):
+        if "/" in ((agents.get(agent) or {}).get("blocked_paths") or []):
+            return f"robots.txt blocks {agent}"
+        if (cdn.get(agent) or {}).get("challenged"):
+            return f"the CDN blocks {agent}"
+    return ""
+
+
+def read_trail(path):
+    """The search trail saved next to an answer: {"searches": [{"query", "results"}], "opened": [...]}."""
+    trail = g.load_json(path) if os.path.exists(path) else None
+    if not isinstance(trail, dict):
+        return None
+    searches = [s for s in trail.get("searches") or [] if isinstance(s, dict)]
+    opened = [o for o in trail.get("opened") or [] if isinstance(o, dict) and isinstance(o.get("url"), str)]
+    return {"searches": [{"query": str(s.get("query", "")),
+                          "results": [u for u in s.get("results") or [] if isinstance(u, str)]} for s in searches],
+            "opened": [o["url"] for o in opened]}
+
+
+def diagnose(row, brand_name):
+    """The first link of the GEO chain where the brand dropped out of this answer, or None when it
+    is recommended (or the answer isn't scored yet)."""
+    rec = row.get("recommended")
+    if row["type"] == "branded" or not isinstance(rec, list) or brand_name in rec:
+        return None
+    if not rec:
+        return "unclaimed"
+    if row["cites_brand"]:
+        return "lifted"       # its own page was a source, and what the engine took from it didn't win
+    if row["brand_named"]:
+        return "recommended"  # in the answer, and passed over
+    if row["unreadable"]:
+        return "read"         # the engine can't read the site at all
+    if row["brand_retrieved"]:
+        return "cited"        # its pages came up in the searches, and weren't used
+    return "found"            # its pages never came up (or, without a trail, never in the sources)
+
+
 def read_answers(folder):
-    """Yields (engine, qid, sample, text) for every answer file."""
+    """Yields (engine, qid, sample, text, trail) for every answer file."""
     if not os.path.isdir(folder):
         return
     for engine in sorted(os.listdir(folder)):
@@ -178,7 +244,8 @@ def read_answers(folder):
                 continue
             text = open(os.path.join(path, name), encoding="utf-8", errors="replace").read()
             if text.strip():
-                yield engine.lower(), m.group(1).lower(), int(m.group(2) or 1), text
+                trail = read_trail(os.path.join(path, name.rsplit(".", 1)[0] + ".trail.json"))
+                yield engine.lower(), m.group(1).lower(), int(m.group(2) or 1), text, trail
 
 
 # ---------------------------------------------------------------- numbers
@@ -207,8 +274,13 @@ def summarize(rows, brand_name, tracked_folded):
     positions = [r["recommended"].index(brand_name) + 1 for r in filled if brand_name in r["recommended"]]
     s["average_position"] = round(sum(positions) / len(positions), 1) if positions else None
     s["tone"] = dict(collections.Counter(r["tone"] for r in disc if r.get("tone") in TONES))
-    s["lost_because"] = dict(collections.Counter(r["lost_because"] for r in disc if r.get("lost_because")))
-    s["open_ground"] = sorted({r["id"] for r in filled if not r["recommended"]})
+    breaks = collections.Counter(r["breaks_at"] for r in disc if r.get("breaks_at") in BREAKS)
+    s["breaks_at"] = {k: breaks[k] for k in CHAIN + ("unclaimed",) if breaks[k]}
+    s["unclaimed"] = sorted({r["id"] for r in filled if not r["recommended"]})
+    traced = [r for r in disc if r["trail"]]
+    s["with_trail"] = len(traced)
+    s["found"] = sum(bool(r["brand_retrieved"]) for r in traced)
+    s["searches"] = sum(len(r["searches"]) for r in traced)
     return s
 
 
@@ -242,6 +314,7 @@ def main():
     folder_name = os.path.basename(os.path.normpath(answers_dir))
     out_path = os.path.join(run, "results.json" if folder_name == "answers" else f"results-{folder_name}.json")
 
+    site = g.load_json(os.path.join(run, "site.json"))
     previous = g.load_json(out_path, {}) or {}
     old_rows = previous.get("answers", {})
     manual_types = previous.get("source_types_manual", {})
@@ -251,7 +324,7 @@ def main():
     tracked_folded = {g.fold(n) for i in info.values() for n in i["names"]}
 
     rows, unknown, no_answer = {}, [], collections.Counter()
-    for engine, qid, sample, text in read_answers(answers_dir):
+    for engine, qid, sample, text, trail in read_answers(answers_dir):
         q = questions.get(qid)
         if not q:
             unknown.append(f"{engine}/{qid}")
@@ -268,23 +341,40 @@ def main():
         named = sorted(positions, key=positions.get)
         urls = cited_urls(text)
         key = f"{engine}/{qid}" + (f"-{sample}" if sample > 1 else "")
+        own = brand.get("domain", "")
+        retrieved = []
+        if trail:
+            for u in [u for s in trail["searches"] for u in s["results"]] + trail["opened"]:
+                if u not in retrieved:
+                    retrieved.append(u)
         row = {
             "engine": engine, "id": qid, "sample": sample, "question": q["question"], "type": q["type"],
             "words": q["words"], "buying": q["buying"], "named": named, "brand_named": brand_name in named,
-            "cites_brand": any(g.owned_by(g.host_of(u), brand.get("domain", "")) for u in urls),
+            "cites_brand": any(g.owned_by(g.host_of(u), own) for u in urls),
             "cited_urls": urls, "has_links": bool(urls),
+            "trail": trail is not None,
+            "searches": [s["query"] for s in trail["searches"]] if trail else [],
+            "retrieved_urls": retrieved,
+            "brand_retrieved": (any(g.owned_by(g.host_of(u), own) for u in retrieved) if own else False)
+            if trail else None,
+            "unreadable": unreadable(site, engine),
         }
         row["cited_not_named"] = row["cites_brand"] and not row["brand_named"]
+        old = old_rows.get(key) or {}
         for field in HAND_FIELDS:
-            row[field] = (old_rows.get(key) or {}).get(field, None if field != "notes" else "")
+            row[field] = old.get(field, None if field != "notes" else "")
+        # A breaks_at that differs from what the script worked out last time was set by hand: keep it.
+        row["breaks_at_manual"] = bool(old.get("breaks_at_manual")) or (
+            old.get("breaks_at") not in (None, "") and old.get("breaks_at") != old.get("breaks_at_auto"))
+        row["breaks_at"] = old.get("breaks_at") if row["breaks_at_manual"] else None
         rows[key] = row
 
     if not rows:
         sys.exit(f"No answers found in {answers_dir}/<engine>/<id>.md")
 
-    # Sources
+    # Sources: cited, and (where a trail exists) retrieved by the engine's own searches
     types, per_engine_domains = {}, collections.defaultdict(collections.Counter)
-    domain_counts = collections.Counter()
+    domain_counts, retrieved_counts, retrieved_cited = collections.Counter(), collections.Counter(), collections.Counter()
     for row in rows.values():
         if row["type"] == "branded":
             continue
@@ -296,6 +386,10 @@ def main():
         for host in hosts:
             domain_counts[host] += 1
             per_engine_domains[row["engine"]][host] += 1
+        for host in {g.host_of(u) for u in row["retrieved_urls"]} - {""}:
+            types.setdefault(host, source_type("https://" + host, info, manual_types))
+            retrieved_counts[host] += 1
+            retrieved_cited[host] += host in hosts
     type_counts = collections.Counter()
     for host, n in domain_counts.items():
         type_counts[types[host]] += n
@@ -303,9 +397,9 @@ def main():
     # Checks on what was filled in by hand
     warnings = []
     for key, row in rows.items():
-        for field, allowed in (("lost_because", LOST_REASONS), ("tone", TONES)):
+        for field, allowed in (("breaks_at", BREAKS), ("tone", TONES)):
             value = row[field]
-            if isinstance(value, list) and len(value) == 1:  # ["absent"] means "absent"
+            if isinstance(value, list) and len(value) == 1:  # ["found"] means "found"
                 value = row[field] = value[0]
             if value in (None, ""):
                 continue
@@ -317,9 +411,10 @@ def main():
                                                or not all(isinstance(b, str) for b in row["recommended"])):
             warnings.append(f"{key}: recommended must be a list of brand names")
             row["recommended"] = None
-        if (isinstance(row["recommended"], list) and row["type"] != "branded"
-                and brand_name not in row["recommended"] and not row["lost_because"]):
-            warnings.append(f"{key}: doesn't recommend {brand_name}; give it a lost_because reason")
+        row["breaks_at_auto"] = diagnose(row, brand_name)
+        if not row["breaks_at_manual"] or row["breaks_at"] in (None, ""):
+            row["breaks_at_manual"] = False
+            row["breaks_at"] = row["breaks_at_auto"]
 
     row_list = list(rows.values())
     engines = sorted({r["engine"] for r in row_list})
@@ -347,11 +442,17 @@ def main():
         "engines": {e: ENGINE_NAMES.get(e, e) for e in engines},
         "summary": summary,
         "sources": {
-            "top_domains": [{"domain": d, "answers": n, "type": types[d]} for d, n in domain_counts.most_common(40)],
+            "top_domains": [{"domain": d, "answers": n, "type": types[d],
+                             "share": round(100 * n / sum(domain_counts.values()), 1)}
+                            for d, n in domain_counts.most_common(40)],
+            "retrieved": [{"domain": d, "retrieved": n, "cited": retrieved_cited[d], "type": types[d]}
+                          for d, n in retrieved_counts.most_common(40)],
             "by_type": dict(type_counts.most_common()),
             "by_engine": {e: [{"domain": d, "answers": n, "type": types[d]} for d, n in c.most_common(15)]
                           for e, c in per_engine_domains.items()},
         },
+        "searches": [{"key": k, "query": q} for k, r in sorted(rows.items()) if r["type"] != "branded"
+                     for q in r["searches"]],
         "source_types": types,
         "source_types_manual": manual_types,
         "no_answer_shown": dict(no_answer),
@@ -371,9 +472,14 @@ def main():
     print(f"\n{brand_name}, discovery answers ({', '.join(results['engines'].values())}):")
     print(f"  mentioned {pct(a['mentioned'], a['answers'])} | own site cited {pct(a['cited'], a['answers'])}"
           f" | answers with links {pct(a['with_links'], a['answers'])}")
+    if a["with_trail"]:
+        print(f"  found in the engine's own searches {pct(a['found'], a['with_trail'])} "
+              f"({a['searches']} searches, answers with a search trail only)")
     if a["recommended_filled"]:
         print(f"  recommended {pct(a['recommended'], a['recommended_filled'])} | first place {a['first_place']}"
               f" | average position {a['average_position']}")
+        if a["breaks_at"]:
+            print("  where the chain breaks: " + ", ".join(f"{k} {n}" for k, n in a["breaks_at"].items()))
         print(f"  share of voice: {', '.join(f'{b} {v}%' for b, v in list(a['share_of_voice'].items())[:8])}")
         if a["untracked_recommended"]:
             print(f"  recommended but not tracked: {a['untracked_recommended']} -> add them to brand.json and rerun")
@@ -396,8 +502,8 @@ def main():
     todo = sum(1 for r in row_list if r["type"] != "branded" and r["recommended"] is None)
     print(f"\nSaved {out_path}.")
     if todo:
-        print(f"{todo} discovery answers still need 'recommended' (and 'tone', 'lost_because'): read each one, "
-              "fill them in, then run this again. What you fill in is kept.")
+        print(f"{todo} discovery answers still need 'recommended' (and 'tone'): read each one, fill them in, "
+              "then run this again to get where the chain breaks. What you fill in is kept.")
     for w in warnings[:15]:
         print(f"  warning: {w}")
 
