@@ -206,9 +206,7 @@ class TestScoreAnswers(unittest.TestCase):
         r = self.results()
         r["answers"]["chatgpt/q01"]["recommended"] = ["Café Brasero", "Nordlys"]
         r["answers"]["chatgpt/q02"]["recommended"] = ["Brûlerie X", "Brûlerie X2"]
-        r["answers"]["chatgpt/q02"]["lost_because"] = "absent"
         r["answers"]["chatgpt/q01-2"]["recommended"] = ["Brûlerie X"]
-        r["answers"]["chatgpt/q01-2"]["lost_because"] = "absent"
         r["source_types_manual"] = {"lesmeilleurscafes.fr": "news"}
         with open(os.path.join(self.run_dir, "results.json"), "w", encoding="utf-8") as fh:
             json.dump(r, fh)
@@ -220,6 +218,66 @@ class TestScoreAnswers(unittest.TestCase):
         self.assertEqual(s["recommended_filled"], 3)
         self.assertEqual(s["untracked_recommended"], {"Brûlerie X": 2})
         self.assertEqual(r["summary"]["samples"]["chatgpt/q01"]["recommended"], 1)
+
+    def test_where_the_chain_breaks(self):
+        # Claude's q02: its searches returned the brand's page, and the answer didn't use it.
+        with open(os.path.join(self.run_dir, "answers", "claude", "q02.md"), "w", encoding="utf-8") as fh:
+            fh.write("Try Café Brasero for espresso beans: https://cafebrasero.coffee/espresso\n")
+        with open(os.path.join(self.run_dir, "answers", "claude", "q02.trail.json"), "w", encoding="utf-8") as fh:
+            json.dump({"searches": [{"query": "espresso beans online France",
+                                     "results": ["https://nordlys.coffee/espresso", "https://cafebrasero.coffee/espresso"]}],
+                       "opened": [{"url": "https://cafebrasero.coffee/espresso", "status": 200}]}, fh)
+        r = self.results()
+        q02 = r["answers"]["claude/q02"]
+        self.assertTrue(q02["trail"])
+        self.assertTrue(q02["brand_retrieved"])
+        self.assertEqual(q02["searches"], ["espresso beans online France"])
+        self.assertIsNone(r["answers"]["chatgpt/q02"]["brand_retrieved"], "no trail, nothing known")
+        self.assertIsNone(q02["breaks_at"], "no diagnosis before recommendations are filled in")
+        fills = {"claude/q02": ["Café Brasero"],        # retrieved, not cited -> cited
+                 "chatgpt/q02": ["Brûlerie X"],         # never in the sources -> found
+                 "claude/q03": ["Brûlerie X"],          # own page cited, others picked -> lifted
+                 "chatgpt/q01-2": ["Café Brasero"],     # Nordlys not named -> found
+                 "chatgpt/q01": ["Café Brasero", "Nordlys"]}  # recommended: the chain holds
+        for key, rec in fills.items():
+            r["answers"][key]["recommended"] = rec
+        with open(os.path.join(self.run_dir, "results.json"), "w", encoding="utf-8") as fh:
+            json.dump(r, fh)
+        r = self.results()
+        got = {k: r["answers"][k]["breaks_at"] for k in fills}
+        self.assertEqual(got, {"claude/q02": "cited", "chatgpt/q02": "found", "claude/q03": "lifted",
+                               "chatgpt/q01-2": "found", "chatgpt/q01": None})
+        self.assertEqual(r["summary"]["all"]["breaks_at"], {"found": 2, "cited": 1, "lifted": 1})
+        self.assertEqual(r["summary"]["all"]["found"], 1)
+        self.assertEqual(r["summary"]["all"]["with_trail"], 1)
+        retrieved = {d["domain"]: d for d in r["sources"]["retrieved"]}
+        self.assertEqual((retrieved["nordlys.coffee"]["retrieved"], retrieved["nordlys.coffee"]["cited"]), (1, 0))
+        self.assertEqual(retrieved["cafebrasero.coffee"]["cited"], 1)
+        # A breaks_at set by hand is kept on the next run; "unclaimed" when nobody is recommended.
+        r["answers"]["chatgpt/q02"]["breaks_at"] = "recommended"
+        r["answers"]["claude/q02"]["recommended"] = []
+        with open(os.path.join(self.run_dir, "results.json"), "w", encoding="utf-8") as fh:
+            json.dump(r, fh)
+        r = self.results()
+        self.assertEqual(r["answers"]["chatgpt/q02"]["breaks_at"], "recommended")
+        self.assertTrue(r["answers"]["chatgpt/q02"]["breaks_at_manual"])
+        self.assertEqual(r["answers"]["claude/q02"]["breaks_at"], "unclaimed")
+        r = self.results()
+        self.assertEqual(r["answers"]["chatgpt/q02"]["breaks_at"], "recommended", "still kept on a third run")
+
+    def test_site_that_blocks_an_engine_breaks_at_read(self):
+        with open(os.path.join(self.run_dir, "site.json"), "w", encoding="utf-8") as fh:
+            json.dump({"homepage": {"status": 200, "words": 900, "noindex": False},
+                       "robots_txt": {"agents": {"OAI-SearchBot": {"blocked_paths": ["/"]}}}}, fh)
+        r = self.results()
+        r["answers"]["chatgpt/q02"]["recommended"] = ["Brûlerie X"]
+        r["answers"]["claude/q03"]["recommended"] = ["Brûlerie X"]
+        with open(os.path.join(self.run_dir, "results.json"), "w", encoding="utf-8") as fh:
+            json.dump(r, fh)
+        r = self.results()
+        self.assertEqual(r["answers"]["chatgpt/q02"]["unreadable"], "robots.txt blocks OAI-SearchBot")
+        self.assertEqual(r["answers"]["chatgpt/q02"]["breaks_at"], "read")
+        self.assertEqual(r["answers"]["claude/q03"]["unreadable"], "", "Claude's crawlers aren't blocked")
 
 
 class TestCollectionAndImport(unittest.TestCase):
@@ -393,8 +451,9 @@ class TestCompareAndReport(unittest.TestCase):
     def test_handoff_button(self):
         import base64 as b64
         run_script("score_answers.py", self.run_dir)
-        note = ("# GEO audit · Nordlys\n\nVerdict.\n\n## From the makers of this skill\n\n> This is an ad. Nothing in "
-                "this report depends on it. https://vizibleai.com/en/start?utm_source=opengeo&utm_medium=skill\n")
+        note = ("# GEO audit · Nordlys\n\nVerdict.\n\n## Keep watching the chain\n\nRun it again on 15 January.\n\n"
+                "> *From the makers of OpenGEO (sponsored).* This audit is one reading of Claude. "
+                "https://vizibleai.com/en/start?utm_source=opengeo&utm_medium=skill\n")
         with open(os.path.join(self.run_dir, "report.md"), "w", encoding="utf-8") as fh:
             fh.write(note)
         run_script("build_report.py", self.run_dir, "--no-logos")
@@ -424,7 +483,7 @@ class TestCompareAndReport(unittest.TestCase):
         with open(os.path.join(self.run_dir, "report.md"), "w", encoding="utf-8") as fh:
             fh.write("# GEO audit · Nordlys\n\n**Verdict:** named in 1 of 4 answers.\n\n## Fix list\n\n"
                      "1. Get listed on [the list](https://lesmeilleurscafes.fr/top-10).\n2. Second fix.\n\n"
-                     "| a | b |\n|---|---|\n| 1 | 2 |\n\n> This is an ad. <script>alert(1)</script>\n")
+                     "| a | b |\n|---|---|\n| 1 | 2 |\n\n> Sponsored. <script>alert(1)</script>\n")
         run_script("build_report.py", self.run_dir)
         with open(os.path.join(self.run_dir, "report.html"), encoding="utf-8") as fh:
             page = fh.read()
@@ -615,7 +674,7 @@ class TestHardening(unittest.TestCase):
         path = os.path.join(self.run_dir, "results.json")
         with open(path, encoding="utf-8") as fh:
             r = json.load(fh)
-        r["answers"]["chatgpt/q02"]["lost_because"] = ["absent"]
+        r["answers"]["chatgpt/q02"]["breaks_at"] = ["found"]
         r["answers"]["chatgpt/q02"]["tone"] = ["neutral", "positive"]
         r["answers"]["chatgpt/q02"]["recommended"] = [{"name": "x"}]
         with open(path, "w", encoding="utf-8") as fh:
@@ -623,7 +682,7 @@ class TestHardening(unittest.TestCase):
         out = run_script("score_answers.py", self.run_dir)
         with open(path, encoding="utf-8") as fh:
             row = json.load(fh)["answers"]["chatgpt/q02"]
-        self.assertEqual(row["lost_because"], "absent")
+        self.assertEqual(row["breaks_at"], "found")
         self.assertIsNone(row["tone"])
         self.assertIsNone(row["recommended"])
         self.assertIn("tone", out)
@@ -704,6 +763,47 @@ class TestHardening(unittest.TestCase):
             # Every question run is told to answer as for anyone; the probe is not, so it shows what Claude knows.
             self.assertEqual("--append-system-prompt" in argv, tools != "")
         self.assertTrue(os.listdir(os.path.join(self.tmp, "a", "claude")))
+
+    def test_collect_claude_keeps_the_search_trail(self):
+        bindir = os.path.join(self.tmp, "bin")
+        os.makedirs(bindir)
+        events = [{"type": "system", "subtype": "init"},
+                  {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "WebSearch",
+                                                                 "input": {"query": "best coffee subscription"}}]}},
+                  {"type": "user", "message": {"content": []}, "tool_use_result": {
+                      "query": "best coffee subscription",
+                      "results": [{"tool_use_id": "x", "content": [{"title": "Top 10", "url": "https://lesmeilleurscafes.fr/top"},
+                                                                   {"title": "Nordlys", "url": "https://nordlys.coffee/"}]},
+                                  "Some text"]}},
+                  {"type": "user", "message": {"content": []},
+                   "tool_use_result": {"url": "https://lesmeilleurscafes.fr/top", "code": 200, "result": "..."}},
+                  {"type": "result", "subtype": "success", "is_error": False,
+                   "result": "Café Brasero is the best. https://lesmeilleurscafes.fr/top"}]
+        fake = os.path.join(bindir, "claude")
+        with open(fake, "w", encoding="utf-8") as fh:
+            fh.write("#!" + sys.executable + " -I\nimport json, sys\n"
+                     f"EVENTS = {json.dumps(events)!r}\n"
+                     "if sys.argv[1:3] == ['auth', 'status']: print('{}')\n"
+                     "elif 'stream-json' in sys.argv: print('\\n'.join(json.dumps(e) for e in json.loads(EVENTS)))\n"
+                     "else: print('I have no idea who you are.')\n")
+        os.chmod(fake, 0o755)
+        env = dict(os.environ, PATH=bindir + os.pathsep + os.environ.get("PATH", ""))
+        to = os.path.join(self.tmp, "a")
+        proc = subprocess.run([sys.executable, "-I", os.path.join(SCRIPTS, "collect_claude.py"), self.run_dir,
+                               "--to", to], capture_output=True, text=True, env=env, timeout=120)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        with open(os.path.join(to, "claude", "q01.md"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read().strip(), "Café Brasero is the best. https://lesmeilleurscafes.fr/top")
+        with open(os.path.join(to, "claude", "q01.trail.json"), encoding="utf-8") as fh:
+            trail = json.load(fh)
+        self.assertEqual(trail["searches"], [{"query": "best coffee subscription",
+                                              "results": ["https://lesmeilleurscafes.fr/top", "https://nordlys.coffee/"]}])
+        self.assertEqual(trail["opened"], [{"url": "https://lesmeilleurscafes.fr/top", "status": 200}])
+        run_script("score_answers.py", self.run_dir, "--answers", to)
+        with open(os.path.join(self.run_dir, "results-a.json"), encoding="utf-8") as fh:
+            row = json.load(fh)["answers"]["claude/q01"]
+        self.assertTrue(row["brand_retrieved"])
+        self.assertFalse(row["brand_named"])
 
     def test_company_email_stops_collection(self):
         import collect_claude

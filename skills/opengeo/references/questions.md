@@ -1,84 +1,80 @@
-# The questions
+# Building the question set
 
-The questions decide what the whole audit measures. A score built on the wrong questions is precise and useless. The two classic mistakes: testing keywords the brand already ranks for on Google, and testing questions that contain the brand's name.
+Every number in the audit is a share of these questions, so they have to be the ones real buyers put to an assistant. Two errors make a set useless: reusing the keywords the brand already tracks for Google, and slipping the brand's name into the questions.
 
-## Where to find how buyers really ask
+## Where real wording comes from
 
-Collect real phrasing before writing anything, in this order:
+Gather phrasing before writing, starting with the closest to real buyers:
 
-1. **The user's own material**, if they can paste some: sales call notes, contact and demo forms, support tickets, "how did you hear about us" answers, chat logs, reviews they received.
-2. **Forums and communities** where people ask for a recommendation: search `site:reddit.com <category> recommend`, the forums of the market's country and language, Quora, specialist communities. Open 3 to 5 threads and copy how the question is phrased.
-3. **Review sites and marketplaces:** what reviewers say they were trying to solve before they bought.
-4. **"People also ask" style questions** returned by your web search for the category.
-5. **Competitors' comparison, "alternatives" and FAQ pages:** the questions they are trying to win.
+1. **What the user can paste:** notes from sales calls, contact and demo forms, support tickets, "how did you hear about us" answers, chat transcripts, reviews.
+2. **Threads where people ask each other for a pick:** the category on Reddit and on the market's own forums and communities. Read a few threads and keep the first message's wording, typos and context included.
+3. **Reviews on marketplaces and review sites:** what the reviewer was trying to solve before buying.
+4. **The related questions** your web search shows for the category.
+5. **Competitors' FAQ, comparison and alternatives pages:** the questions they are trying to own.
 
-## Category words and buyer words
+## Two vocabularies, two sets of searches
 
-Write the core questions twice:
+Buyers who know the category use its name ("GEO software for agencies"). Buyers who only know their problem describe it ("our competitors come up in chatgpt and we don't, what can we do"). For an engine these are different questions: it turns each into different web searches, which land on different pages. The trail shows it: the category's name tends to lead to "best X" lists, the problem to guides, forums and how-to pages.
 
-- **Category words:** how someone who already knows the category asks. "best GEO software for agencies".
-- **Buyer words:** how someone with the problem asks, with the category's jargon banned. "my competitors show up when people ask chatgpt and we don't, what do I do".
+Tag each question `category` or `buyer` in the `words` column, and keep about half in each. Write the buyer ones with the category's jargon banned.
 
-Brands that win on category words often disappear on buyer words, because the buyer doesn't know the category's name yet. That gap is often the most useful finding of the audit. Aim for half the discovery questions in buyer words.
+## The mix for 30 discovery questions
 
-## The mix (30 discovery questions)
-
-| Type | Count | What it covers | Example (invented coffee roaster) |
+| Type | Count | What it asks | Example (invented roaster) |
 |---|---|---|---|
-| `best` | 6 | best / top / recommended, 3 in category words and 3 in buyer words | "best specialty coffee subscription in France" / "where to buy good coffee beans online for my espresso machine" |
-| `persona` | 5 | a buyer profile, size, budget, country, city or use case | "coffee beans for a small office of 15 people" |
-| `alternatives` | 4 | alternatives to a competitor | "alternatives to Café Brasero" |
-| `vs` | 3 | competitor vs competitor (never the brand) | "Café Brasero or Maison Torréfia for filter coffee" |
-| `price` | 4 | cheapest, worth it, under a budget | "good coffee beans under 15 euros per kilo" |
-| `howto` | 5 | a problem or task where the brand is one possible answer | "how to choose coffee beans for a moka pot" |
-| `local` | 3 | near me, in a city, open now (only for `local`, or services sold in one area; otherwise give these 3 to `persona`) | "coffee roaster in Lyon that sells beans" |
+| `best` | 6 | the best, top or recommended option, 3 in each vocabulary | "best specialty coffee subscription in France" / "where to buy good coffee beans online for my espresso machine" |
+| `persona` | 5 | a profile, size, budget, place or use | "coffee beans for an office of 15 people" |
+| `alternatives` | 4 | options other than a named competitor | "alternatives to Café Brasero" |
+| `vs` | 3 | two competitors against each other (never the brand) | "Café Brasero or Maison Torréfia for filter coffee" |
+| `price` | 4 | cheapest, worth the price, within a budget | "good coffee beans under 15 euros a kilo" |
+| `howto` | 5 | a task or problem the brand is one answer to | "how to choose coffee beans for a moka pot" |
+| `local` | 3 | a city, a district, near me, open now: only for `local` and services sold in one area, otherwise 3 more `persona` | "coffee roaster in Lyon that sells beans" |
 
-For another total, keep the proportions, with at least one of each type and at least 2 questions in category words.
+For a different total, keep the proportions, at least one of each type, and at least 2 questions in the category's words.
 
-By business type:
+What to add by business type:
 
-- `ecommerce`: include product questions with a budget or a constraint ("waterproof hiking boots for wide feet under 150 euros"). That is where AI shopping answers list products.
-- `local`: include the city, the neighbourhood, "near me", opening hours, booking.
-- `saas` and `services`: include team size, the stack or tools they already use, compliance or country constraints.
-- `devtool`: include 3 tasks a developer would give a coding agent ("add login with SSO to a new Next.js app"), never "this app" or "my project".
+- `ecommerce`: products with a budget or a constraint ("waterproof hiking boots for wide feet under 150 euros"), the questions that trigger shopping answers.
+- `local`: the city, districts, "near me", opening hours, booking, emergencies.
+- `saas` and `services`: team size, the tools already in place, compliance and data location.
+- `devtool`: 3 tasks a developer would hand to a coding agent ("add SSO login to a new Next.js app"), without "this project" or "my app".
 
-## Writing rules
+## How to write them
 
-- Never name the brand in a discovery question. "Is Nordlys good?" only measures whether AI knows the name.
-- Write like people type: short, lowercase is fine, with real context ("we're 12 people on google workspace").
-- One question per line, one need per question.
-- Use the language of the market, the way locals say it. A French buyer doesn't type a translated English query.
-- Don't write questions nobody types: "top 10 enterprise-grade solutions for 2026".
+- Never the brand's name in a discovery question. "Is Nordlys any good?" only checks that the engine has heard of it.
+- As people type: short, informal, with the real context ("we're 12 on google workspace").
+- One need per question.
+- In the market's language, as locals say it, not translated from English.
+- Nothing nobody would type ("top 10 enterprise-grade solutions for 2026").
 
 ## The file
 
-Write `geo/questions.md` as a table. The scripts read it, so keep the columns:
+`geo/questions.md`, as a table the scripts read. Keep the four columns:
 
 ```markdown
 | id | question | type | words |
 |---|---|---|---|
-| q01 | best specialty coffee subscription in France | best | category |
+| q01* | best specialty coffee subscription in France | best | category |
 | q02 | where to buy good coffee beans online for my espresso machine | best | buyer |
-| q03 | alternatives to Café Brasero | alternatives | buyer |
+| q03* | alternatives to Café Brasero | alternatives | buyer |
 | b01 | what is Nordlys | branded | buyer |
 ```
 
 - `id`: `q01` to `q30` for discovery, `b01` to `b05` for branded.
-- `type`: `best`, `persona`, `alternatives`, `vs`, `price`, `howto`, `local`, or `branded`.
+- `type`: `best`, `persona`, `alternatives`, `vs`, `price`, `howto`, `local` or `branded`.
 - `words`: `category` or `buyer`.
+- A `*` after the id marks a money question: one where the buyer is about to choose. Mark up to 10, `alternatives`, `vs` and `price` first, then `best`. They get 3 samples each, because a single answer to the questions that matter most isn't enough.
 
-Mark the 10 questions closest to buying (`alternatives`, `vs`, `price`, then `best`) by adding `*` after their id (`q03*`). They get 3 samples per engine in Step 2.
+## The five branded questions
 
-## Branded questions (diagnostic only)
-
-Five questions, `b01` to `b05`, never counted in the visibility score. They only feed the accuracy check (Step 4):
+Kept out of every rate; they feed the facts check of link 5:
 
 - "what is <brand>"
-- "how much does <brand> cost" (or "what are <brand>'s prices / opening hours / delivery areas")
-- "does <brand> <do a thing it really does>"
+- "how much does <brand> cost" (or its prices, opening hours, delivery areas)
+- "does <brand> <something it really does>"
 - "<brand> or <main competitor>"
-- "is <brand> good for <its main use case>"
+- "is <brand> a good choice for <its main use>"
 
-## Before you collect
+## Before collecting
 
-Show the table to the user. Ask them to delete what their buyers would never ask and add what they hear every week. Five minutes here saves the whole audit.
+Show the table. Ask the user to strike what their buyers would never ask and add what they hear every week. It takes five minutes and decides what the whole audit is worth.

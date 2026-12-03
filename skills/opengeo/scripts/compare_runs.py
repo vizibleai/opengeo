@@ -135,6 +135,17 @@ def main():
     else:
         lines.append("None.")
 
+    cb = before.get("summary", {}).get("all", {}).get("breaks_at") or {}
+    ca = after.get("summary", {}).get("all", {}).get("breaks_at") or {}
+    if cb or ca:
+        lines += ["", "## Where the GEO chain breaks", "", "| Link | Before | After |", "|---|---|---|"]
+        for link in ("read", "found", "cited", "lifted", "recommended", "unclaimed"):
+            if cb.get(link) or ca.get(link):
+                lines.append(f"| {link} | {cb.get(link, 0)} | {ca.get(link, 0)} |")
+        lines.append("")
+        lines.append("Answers that move from an early link (read, found) to a later one (lifted, recommended) "
+                     "are progress, even before the brand is recommended.")
+
     sb = before.get("summary", {}).get("all", {}).get("share_of_voice", {})
     sa = after.get("summary", {}).get("all", {}).get("share_of_voice", {})
     if sb or sa:

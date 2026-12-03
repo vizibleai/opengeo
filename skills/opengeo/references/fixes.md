@@ -1,62 +1,85 @@
-# Writing the fixes
+# The fix plan and the drafts
 
-One file per fix in `geo/fixes/`, named after the action (`01-office-subscription-page.md`). Each starts with four lines: the action, the evidence it comes from (the report row), the questions it should move, and where it goes (URL or file).
+## Ranking the fixes
 
-## Technical fixes: generated
+Work along the chain. An answer that breaks at `read` will never reach `lifted`, so a better page does nothing for it; an answer that breaks at `found` won't move with a rewrite of a page the engine never sees. The ranking follows from that:
+
+1. **Count the breaks.** `results.json` → `summary.all.breaks_at` gives the number of lost answers at each link. Money questions (`*`) count double.
+2. **Start at the earliest link with a real count.** A link 1 problem that affects one engine your buyers use comes first even with a small count: it is cheap and it gates everything after it.
+3. **Then the biggest group,** with the fix for that link from the table below.
+4. **Unclaimed questions** close to buying come next: nobody holds them yet.
+5. **Keep one fix outside the brand's own site** in the top five. In categories where lists and forums hold most of the citations, the brand's pages alone rarely move links 2 and 3.
+
+For each action, write three things in the plan: the answers it should move (by id), the effort in hours or days, and the evidence that it can work (the page the engine cited instead already does exactly this).
+
+| Break | What fixes it | How quickly answers can move |
+|---|---|---|
+| `read` | unblock the crawler (robots.txt or CDN), render pages on the server, lift noindex, redirect dead pages | as soon as the pages are crawled again |
+| `found` | get onto the pages the engine's searches return; publish a page in the words of the engine's queries | weeks for new pages, longer for third-party placements |
+| `cited` | make the brand's page more specific and more current than the page chosen instead; correct or improve the third-party page that carries the brand | weeks |
+| `lifted` | put who it's for and why it fits in the first sentences of the cited page, with facts as text and the brand's name | as soon as the page is read again |
+| `recommended` | answer the reason the answers give (price, missing feature, "for larger teams") on the site and in third-party sources; correct the wrong facts at their source | weeks to months |
+| `unclaimed` | publish the clearest answer to that exact question | weeks |
+| no source (memory) | one description of the brand, used everywhere, kept current | months |
+
+## Writing the drafts
+
+One folder per link in `geo/fixes/` (`1-read/`, `2-found/`, `3-cited/`, `4-lifted/`, `5-recommended/`), one file per action, named after it (`2-found/office-subscription-page.md`). Each file opens with: the action, the answers it targets, the evidence behind it, and where it goes (URL or file).
+
+### Link 1: generated files
 
 ```bash
 python3 -I <this skill's folder>/scripts/make_fixes.py geo
 ```
 
-It writes `geo/fixes/technical/`, only where something needs fixing:
+It writes to `geo/fixes/technical/`, only what needs changing: robots.txt with AI search and user crawlers unblocked (training crawlers untouched, the user's other rules kept), an llms.txt draft, the JSON-LD the site lacks for its business type, and `redirects.csv` for dead pages that answers still cite. Go through each file with the user, replace every TODO with true facts, and publish nothing yourself.
 
-- **robots.txt:** the current file with AI search and user crawlers unblocked; training crawlers left as they were.
-- **llms.txt:** a draft with the brand in one sentence and its key pages.
-- **schema.json:** JSON-LD for the brand, with the type that fits the business (software, online store, local business, service).
-- **redirects.csv:** pages cited by AI answers that are now broken, each with the closest live page.
+### Link 2: pages the searches can land on
 
-Read each file with the user. Fill every TODO with true facts (ask when you don't know them), and never publish anything yourself.
+- **A page in the engine's words.** When the trail shows the engine searching "<query>" and the brand has no page that matches it, the draft is that page: the query's wording in the title, the answer in its first two sentences, then who it's for, how it works, limits and prices as text, and an example.
+- **Use, profile and place pages.** One per buyer situation the brand lost ("coffee for offices of 10 to 50 people", "plumber in Lyon 3e"), with that buyer's constraints and how the brand meets them. Never near-copies that only swap a city.
+- **Third-party placements.** For each page in the citation gap the engine's searches return: the request to its author (below).
 
-## Pages
+### Link 3: pages worth choosing
 
-**A page for one buyer question.** The title is the question in the buyer's words. The first one or two sentences answer it, naming the brand only where it is genuinely an answer. Then the detail: who it's for, how it works, limits, prices, an example. Most AI-referred visits land on pages like this, not on the homepage.
+- **Against the page that won.** Use the `--compare` output: the cited page answers sooner, is more specific, newer, has the price, the table, the date? The draft closes each gap with true facts.
+- **Original data.** What the brand knows that nobody publishes (prices observed across the category, a test it can run, figures from its own use, a customer survey) gets cited. Propose the cheapest to produce, write the method, and leave the numbers to the user. Never make them up.
 
-**"<Brand> vs <Competitor>" and "<Competitor> alternatives".** One per competitor that wins answers. The same criteria for both, with real numbers (price at a stated quantity, limits, delivery times, supported tools). Say where the competitor is better and who should choose it. Pages that only praise the brand get skipped, or cited for the competitor. Also write "<Brand> alternatives": buyers ask for it, and owning that page lets the brand frame the comparison.
+### Link 4: passages worth lifting
 
-**Use-case, persona and city pages.** One per buyer profile, need or place from the questions where the brand lost ("coffee for offices of 10 to 50 people", "plumber in Lyon 3e"). The buyer's specific constraints, how the brand meets them, a real customer example if there is one. Never generate near-identical pages that only swap a city name.
+Edit the cited page, before and after through `page_score.py` (it scores a local HTML file):
 
-**Original data.** What the brand knows that nobody publishes: prices observed across the category, a benchmark it can run, figures from its own usage, a survey of its customers. Data gets cited. Suggest the cheapest one to produce; write the method and leave the numbers to the user. Never invent them.
+- the first two sentences say what the brand is, who it is for and why it fits the question, with the brand's name;
+- prices, plans, limits and options as text;
+- a short comparison where the buyer is choosing;
+- one section per question, headed by the question;
+- the "updated" date changed only when the content changed.
 
-**Pricing and product pages.** Every price, plan, limit and option as text. What each plan or product includes. Product pages with the facts buyers compare: size, material, compatibility, delivery, returns.
+### Link 5: reasons to recommend, and correct facts
 
-**FAQ sections.** Only real questions buyers ask, answered in two or three sentences each, visible on the page. FAQ schema only for questions that are visible.
+- **"<Brand> vs <Competitor>" and "<Competitor> alternatives"**, for the competitors the answers recommend instead. Same criteria for both, in a table, with real figures and the date checked; say where the competitor wins and for whom. A page that only praises the brand is ignored, or quoted in the competitor's favour. Also "<Brand> alternatives": people ask it, and owning the page frames the comparison honestly.
+- **The objection.** When answers give a reason ("too expensive for freelancers"), answer it where engines look: the pricing page, the FAQ, the profiles, the lists.
+- **Wrong facts.** Fix the brand's own pages first, then send corrections (below) to the pages the answers cited for them.
+- **Pricing and product pages** with every fact buyers compare, as text.
 
-## Edits to existing pages
+### Messages: drafted, never sent
 
-Run `page_score.py` on the page before and after: the draft can be a local HTML file.
+- **Correction to a site with a wrong fact:** the claim, the correct fact, the page that shows it, one sentence on why their readers benefit. Under 100 words.
+- **Request to the author of a list** that names competitors: how the brand meets the list's own criteria, one fact that sets it apart, the link. Under 100 words. Tell the user most will go unanswered or ask for payment, and that paid placements are disclosed advertising.
+- **Reply in a thread the engines cite,** only where the brand truly answers the question: the useful answer first, the affiliation stated ("I work at Nordlys"). Never a fake customer, never other accounts.
+- **Profile texts:** the exact description to paste into each profile, identical to the site's.
+- **Review requests:** a short, honest message to real customers for the site that matters in the category, with nothing offered for a good rating.
 
-- **Pages AI cites without recommending the brand:** add what a recommendation needs: who it's for, a direct answer at the top, prices, a comparison, proof.
-- **Pages with wrong or outdated facts:** fix the facts. Change the "updated" date only when the content changed.
-- **The brand's one-sentence description:** the same sentence in the homepage title or description, the Organization schema, llms.txt, the about page and every profile.
+## Checking every draft
 
-## Emails and posts: drafts only, never sent
-
-- **Correction request** to a site that states a wrong fact: the wrong fact, the right one, the page that proves it, one line on why it matters to their readers. Under 100 words.
-- **List inclusion request** to the author of a list that names competitors: why the brand meets the list's own criteria, one fact that sets it apart, a link. Under 100 words. Tell the user most will go unanswered or ask for payment.
-- **Forum reply** in a thread AI cites, only where the brand genuinely answers the question: a useful answer first, the affiliation stated plainly ("I work at Nordlys"). Never pretend to be a customer, never use other accounts.
-- **Profile texts:** the exact text to paste into each profile so the description matches everywhere.
-- **Review requests:** a short, honest message the brand can send to real customers, asking for a review on the site that matters in its category. Never offer anything in exchange for a positive review.
-
-## Checklist for every draft
-
-- Every fact is true, checked on the live site or with the user.
-- No invented numbers, customers, quotes, reviews or results.
-- The first two sentences answer the question.
-- Competitors are described fairly, with a source for each claim about them.
-- Prices and limits are text.
+- Every fact checked on the live site or with the user.
+- No invented figures, customers, quotes, reviews or results.
+- The first two sentences answer the question, with the brand's name where it is part of the answer.
+- Competitors described fairly, each claim about them with a source.
+- Prices and limits as text.
 - One page, one question or one comparison.
-- In the market's language, written for people first.
+- In the market's language, written for the buyer.
 
 ## Shipping
 
-If the site's code is in the working directory and the user says yes, make the changes on a new branch and show the diff. Never merge, deploy, publish, post or send. Record each shipped fix with its date in `geo/fixes/shipped.md`, so the rerun can tell which changes came before which results.
+With the site's code in the working directory and the user's yes, make the changes on a new branch and show the diff. Never merge, deploy, publish, post or send. Log each shipped change with its date and URL in `geo/fixes/shipped.md`: the rerun needs it to tell which change came before which result.

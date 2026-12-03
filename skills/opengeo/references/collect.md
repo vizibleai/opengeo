@@ -1,73 +1,87 @@
-# Collecting the answers
+# Collecting answers and search trails
 
-Answers are the raw material. Collect them so they look like what a buyer sees: in the consumer apps, not through an API, without the user's own history or memory leaking in.
-
-The audit runs on Claude's answers, collected automatically. The other engines are optional: offer them once, and never make the audit wait for them.
+The answers have to be the ones a stranger would get: from the engines buyers use, without the user's history, memory or identity leaking in. The audit runs on Claude, asked automatically, because Claude is the one engine whose searches can be recorded. The other engines are optional and pasted by hand: offer them once, never wait for them.
 
 ## Claude, automatically
 
-First see how many runs it will make, and ask the user before collecting:
+Check the size of the collection, and include it in the confirmation message of Part 1:
 
 ```bash
 python3 -I <this skill's folder>/scripts/collect_claude.py geo --plan
 ```
 
-Each answer is one Claude run with web search: about 55 runs for 35 questions with 3 samples on the 10 closest to buying. They use the user's Claude plan (and its usage limits), or are billed to their API key if Claude Code runs on one. Say the number and this in the same message as the questions (SKILL.md, Step 1), and wait for a yes. Then start it in the background and do the research of Step 2 while it runs:
+Every answer is one Claude run with web search: about 55 runs for 35 questions with 3 samples on 10 money questions. They count against the user's Claude plan and its limits, or are billed to their API key if Claude Code runs on one. After the yes, start it in the background and do the research of Part 2 meanwhile:
 
 ```bash
 python3 -I <this skill's folder>/scripts/collect_claude.py geo
 ```
 
-Each question goes to a fresh `claude -p` run started in a new empty temporary folder. Web search and web fetch are the only tools that exist in the run, and anything else is refused without asking, so a page that tries to give it instructions can't make it touch the user's computer. It loads no skills, MCP servers, auto-memory, user settings, hooks or plugins, and none of the parent session's context. It uses the `claude` command the user already has; no key is needed. Questions marked `*` get 3 answers. Answers already saved are skipped: run it again to retry the ones that failed.
+How a run is isolated: each question goes to a separate `claude -p` started in a new, empty temporary folder. The only tools that exist in it are web search and web fetch, and any other request is refused without asking, so a page that tries to steer it can't touch the computer. It loads none of the user's skills, MCP servers, memory, settings, hooks or plugins, and nothing from this session. It uses the `claude` command already installed; no key is needed. Questions marked `*` get 3 answers. Saved answers are skipped, so running it again only retries what failed.
 
-**The account email.** Claude Code shows the model the email of the account `claude` is logged in with, in every run, and no option removes it. A personal address doesn't matter; a company address tells Claude who is asking. The script stops if the email's domain is the brand's or contains its name: ask the user to log `claude` into a personal account (`claude auth logout`, then `claude auth login`), or rerun with `--allow-known` and label the Claude column "knows the brand". Each run is also told to answer as it would for anyone, without using what it knows about the account.
+### The search trail
 
-**The probe.** Before collecting, the script asks Claude whether it knows who is asking. A user's personal memory, `~/.claude/CLAUDE.md`, skills or plugins can tell it the user's name and company; its answers would then be written for the brand's own team, not for a buyer. If the probe answer names the brand, collection stops and says why. Ask the user to remove what gives it away, or rerun with `--allow-known` and label the Claude column "knows the brand". The probe's answer is saved in `geo/notes/claude-probe.md`. Also read a few answers: one that talks to the user as the brand's team ("if you work at…") is biased, whatever the probe said.
+The runs stream their events, and the script keeps, for each answer, `geo/answers/claude/<id>.trail.json`:
 
-One limit to state in the report: this is Claude Code with web search, close to but not the same as the claude.ai app. Label the column "Claude (Claude Code + web search)". To compare with the app, add the `claude-app` engine to the collection page for 5 questions.
+```json
+{"searches": [{"query": "abonnement café de spécialité", "results": ["https://…", "https://…"]}],
+ "opened": [{"url": "https://…", "status": 200}]}
+```
 
-If the `claude` command isn't available, skip this: the collection page then includes a Claude (claude.ai) tab by itself. Never answer the questions yourself: you already know the brand, so your answers measure nothing.
+- `searches`: every query Claude typed into its web search, with the URLs each one returned, in order.
+- `opened`: the pages it fetched to read in full.
 
-## The other engines, if the user wants them
+This is link 2 of the chain made visible: what the engine looked for, what it was shown, and what it chose to read. `score_answers.py` reads it to tell whether the brand's site came up (`brand_retrieved`), and lists every query in `results.json` → `searches`. An answer saved without a trail (an older Claude Code, or pasted by hand) is scored normally, without link 2.
 
-ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode and AI Overviews can only be collected by hand. Offer it once, when you show the questions, and again in the wrap-up if they weren't added. When the user asks:
+### Who Claude thinks is asking
+
+**The account email.** Claude Code shows the model the email of the logged-in account in every run, and there is no option to hide it. A personal address is harmless; a company address tells Claude it is talking to the brand. The script stops when the email's domain is the brand's or contains its name. Ask the user to log `claude` into a personal account (`claude auth logout`, then `claude auth login`), or rerun with `--allow-known` and label the Claude column "knows the brand". Every run is also told to answer as it would for anyone.
+
+**The probe.** Before collecting, the script asks Claude, with no tools, whether it knows who is asking. Memory, `~/.claude/CLAUDE.md`, skills or plugins can give away the user's name and company, and the answers would then be written for the brand's own team. If the reply names the brand, collection stops and says why: remove what gives it away, or rerun with `--allow-known` and label the column. The reply is saved in `geo/notes/claude-probe.md`. Read a few answers too: one that speaks to the user as the brand ("if you work at…") is biased whatever the probe said.
+
+Label the column "Claude (Claude Code + web search)": close to the claude.ai app, not identical. To compare with the app, add the `claude-app` engine to the collection page for 5 questions.
+
+Without the `claude` command, skip this part: the collection page adds a Claude (claude.ai) tab by itself. Never answer the questions yourself.
+
+## The other engines, pasted
+
+ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode and AI Overviews can only be collected by hand. Offer it with the questions, and once more at the end if they weren't added. When the user wants them:
 
 ```bash
 python3 -I <this skill's folder>/scripts/make_collector.py geo
 python3 -I <this skill's folder>/scripts/collect_server.py geo --open
 ```
 
-Run the second command in the background and leave it running. It opens the collection page in the user's browser, served from this computer only (`127.0.0.1`, with a random key in the link), and saves each pasted answer straight into `geo/answers/<engine>/<id>.md`. It prints a line for each saved answer, so you see them arrive; there is nothing to download, send back or import. It stops by itself after 3 hours without a paste. If the browser didn't open, give the user the link it printed.
+Leave the second running in the background. It opens the collection page in the user's browser, served by this computer only (`127.0.0.1`, with a random key in the link), and writes each pasted answer straight to `geo/answers/<engine>/<id>.md`. Each save is printed in its output, so you see answers arrive without asking. It stops after 3 hours without a paste. If the browser didn't open, give the user the printed link.
 
-Default engines: ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode, AI Overviews. Claude isn't one of them, because `collect_claude.py` asks it automatically; when the `claude` command isn't installed, the page adds a Claude (claude.ai) tab instead. Change the engines with `--engines` (also available: `claude-app`, `mistral` for Le Chat). Suggest the user start with the engine buyers use most in the market, usually ChatGPT then AI Overviews; one engine is already worth it.
+The default engines are ChatGPT, Gemini, Perplexity, Copilot, Google AI Mode and AI Overviews; change them with `--engines` (also `claude-app`, and `mistral` for Le Chat). Suggest the engine buyers use most in the market first, usually ChatGPT, then AI Overviews. One engine is already worth adding.
 
-How it works, for each question and engine:
+For each question and engine, the user:
 
-1. **One click** copies the question and opens the engine in a new tab. ChatGPT, Perplexity, Google AI Mode, AI Overviews and the Claude app open with the question already typed (ChatGPT in a temporary chat with web search). Gemini, Copilot and Le Chat open empty: paste the question with Ctrl+V / Cmd+V.
-2. **Wait for the full answer**, then copy it: the engine's own copy button is best. Selecting the answer and copying it works too: the page keeps the links of the sources when it is pasted.
-3. **Paste it in the box.** It's saved at once, into the audit and in the browser; closing the tab loses nothing.
-4. For **AI Overviews**, copy only the AI Overview at the top of Google's results. If Google shows none, tick "No answer shown": how often Google shows one is a finding too.
+1. **Clicks once:** the question is copied and the engine opens in a new tab. ChatGPT (temporary chat, web search on), Perplexity, Google AI Mode, AI Overviews and the Claude app open with the question already typed; Gemini, Copilot and Le Chat need a paste.
+2. **Waits for the whole answer** and copies it, with the engine's copy button if it has one. A selection works too: the page keeps the source links when it is pasted.
+3. **Pastes it in the box.** It is saved immediately, in the audit and in the browser.
+4. For **AI Overviews**, copies only the AI Overview at the top of Google's results, or ticks "No answer shown". How often Google shows none is a finding.
 
-When new answers arrive, score again (Step 3) and update the report: every number says which engines it rests on.
+These answers carry their cited links but no trail: for them, links 2 and 3 can't be told apart. Score again (Part 3) whenever answers arrive.
 
-**Without the server.** If the page was opened as a file (double-click on `geo/collect.html`), answers stay in the browser until the user clicks **Download answers.json** at the top of the page and gives you the file:
+**Without the server.** If the page was opened as a file (`geo/collect.html`), answers stay in the browser until the user clicks **Download answers.json** and gives you the file:
 
 ```bash
 python3 -I <this skill's folder>/scripts/import_answers.py geo ~/Downloads/answers.json
 ```
 
-It never overwrites an existing answer that differs, unless `--force` is given.
+It refuses to overwrite an answer that differs, unless `--force` is given.
 
-## Keeping answers honest
+## Fair collection
 
-- **Private or temporary chats.** The page tells the user how for each engine. Logged-in answers with memory on are the user's answers, not a buyer's.
-- **One country.** Collect from the market's country. If the brand sells in several, collect 5 questions from a second country (a colleague there, or a VPN) into `geo/answers-<country>/`, and report them apart.
-- **Samples.** Questions marked `*` (the 10 closest to buying) get 3 answers per engine, each in a new chat. Report them as "2 of 3", and call out questions where samples disagree.
-- **Time.** About 15 minutes per engine for 35 questions with the page, more with samples. Say it plainly when the user asks for it. If they only do some engines, carry on: every number then says which engines it covers.
+- **No personal history.** Temporary or private chats for every engine; the page says how for each. A logged-in answer with memory is the user's answer, not a buyer's.
+- **The market's country.** Collect from the country the brand sells in. For a second country, 5 questions into `geo/answers-<country>/`, reported apart.
+- **Several samples on money questions.** 3 answers each, in new chats, reported as "2 of 3", with the disagreements pointed out.
+- **The time it takes.** About 15 minutes per engine for 35 questions with the page, more with samples. If the user only does some engines, carry on and say which engines each number covers.
 
 ## Reruns
 
-For a rerun, collect into a dated folder so the first run stays untouched:
+Collect into a dated folder so the first run stays as it was:
 
 ```bash
 python3 -I <this skill's folder>/scripts/collect_claude.py geo --to geo/answers-2027-01-15
