@@ -31,7 +31,7 @@ The same engine does both, depending on the question: prices, "best X this year"
 | Copilot | Bing's index | Bingbot; Bing Webmaster Tools, a submitted sitemap, IndexNow |
 | ChatGPT | its own crawler and search partners | OAI-SearchBot and ChatGPT-User |
 | Perplexity | its own crawler and index | PerplexityBot and Perplexity-User |
-| Claude | its web search tools | Claude-SearchBot and Claude-User |
+| Claude | Brave Search's index (Anthropic lists Brave as its web search provider) | Claude-SearchBot and Claude-User; Google Search Console and Bing Webmaster Tools don't reach it, so check the brand's pages on search.brave.com |
 
 This changes. When in doubt, read each vendor's crawler documentation, and trust what your own audit shows.
 

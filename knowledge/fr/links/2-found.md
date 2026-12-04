@@ -19,7 +19,7 @@ Pour les moteurs qui ne montrent pas leurs recherches, lancez vous-même les req
 **Sur votre propre site :**
 
 - **Une page avec les mots du moteur** pour chaque question qui rapporte et que vous perdez : la formulation de la requête dans le titre et la première phrase, la réponse juste après.
-- **Des pages capables de se classer.** Être trouvé par un moteur IA veut encore largement dire être bien classé dans l'index où il cherche. Vérifiez que la page est indexée dans Google et Bing, liée depuis la page d'accueil ou le menu principal, et pas cannibalisée par cinq quasi-doublons.
+- **Des pages capables de se classer.** Être trouvé par un moteur IA veut encore largement dire être bien classé dans l'index où il cherche. Vérifiez que la page est indexée dans Google et Bing (et qu'elle sort sur search.brave.com, où cherche Claude), liée depuis la page d'accueil ou le menu principal, et pas cannibalisée par cinq quasi-doublons.
 
 **Sur les pages que le moteur trouve** (en général le levier le plus fort) :
 

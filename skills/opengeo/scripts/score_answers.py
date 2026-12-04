@@ -76,6 +76,9 @@ SOURCE_DOMAINS = {
 }
 LIST_PATH = re.compile(r"(best|top-?\d*|meilleur|comparatif|comparison|compare|alternatives?|versus|-vs-|/vs/|"
                        r"review|avis|ranking|classement|guide-d-achat|buying-guide|tools|outils|logiciels)", re.I)
+# Directories and calendars: event listings, company and supplier directories. Matched on the host and the path.
+DIRECTORY = re.compile(r"(events?|conferences?|calendar|agenda|directory|directories|annuaires?|salons?|"
+                       r"webinars?|listings?|yellowpages|kompass|europages)", re.I)
 
 
 # ---------------------------------------------------------------- reading
@@ -177,6 +180,8 @@ def source_type(url, brand_info, manual):
                 return kind
     if LIST_PATH.search(re.sub(r"^https?://[^/]+", "", url)):
         return "list"
+    if DIRECTORY.search(full):
+        return "directory"
     return "other"
 
 
