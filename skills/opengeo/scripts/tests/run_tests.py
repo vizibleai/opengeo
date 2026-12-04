@@ -189,6 +189,12 @@ class TestScoreAnswers(unittest.TestCase):
         self.assertEqual(r["source_types"]["cafebrasero.coffee"], "competitor")
         self.assertEqual(r["source_types"]["lesmeilleurscafes.fr"], "list")
         self.assertEqual(r["source_types"]["trustpilot.com"], "review")
+        import score_answers as sa
+        info = sa.tracked_brands({"brand": "Nordlys", "domain": "nordlys.coffee"})
+        self.assertEqual(sa.source_type("https://infosec-conferences.com/2027/space/", info, {}), "directory")
+        self.assertEqual(sa.source_type("https://www.helpnetsecurity.com/events/", info, {}), "directory")
+        self.assertEqual(sa.source_type("https://www.spaceagenda.com/cybersat", info, {}), "directory")
+        self.assertEqual(sa.source_type("https://example.org/about", info, {}), "other")
 
     def test_link_is_a_citation_not_a_mention(self):
         a = self.results()["answers"]["claude/q03"]
@@ -493,6 +499,37 @@ class TestCompareAndReport(unittest.TestCase):
         self.assertIn("<table>", page)
         self.assertIn("&lt;script&gt;", page)
         self.assertNotIn("<script", page)
+
+    def test_chart_labels_fit_and_read_well(self):
+        import build_report as br
+        L = br.LABELS["en"]
+        self.assertEqual(br.count(1, L), "1 answer")
+        self.assertEqual(br.count(7, L), "7 answers")
+        self.assertEqual(br.count(1, br.LABELS["fr"]), "1 réponse")
+        long_domain = "security4space.esa.int.example"
+        cut = br.fit(long_domain, 100, middle=True)
+        self.assertTrue(cut.startswith("secur") and cut.endswith("ample"), "cut in the middle, both ends kept")
+        self.assertLessEqual(len(cut), int(100 / br.CHAR_W))
+        self.assertEqual(br.fit("Value of Space Summit Europe 2027", 100)[-1], "…")
+        self.assertEqual(br.fit("CYSAT", 100), "CYSAT")
+        svg = br.bars([("/cysat-singapore/agenda/day-two", 56, "56/100"), ("/", 93, "93/100")], maximum=100,
+                      classes={"/cysat-singapore/agenda/day-two": br.score_class(56), "/": br.score_class(93)},
+                      middle=True)
+        self.assertIn('class="poor"', svg)
+        self.assertIn('class="good"', svg)
+        self.assertIn("<title>/cysat-singapore/agenda/day-two</title>", svg, "the full label stays on hover")
+        self.assertEqual(br.score_class(70), "fair")
+
+    def test_one_engine_has_no_engine_chart(self):
+        import build_report as br
+        run_script("score_answers.py", self.run_dir)
+        with open(os.path.join(self.run_dir, "results.json"), encoding="utf-8") as fh:
+            results = json.load(fh)
+        self.assertGreater(len(results["summary"]["by_engine"]), 1)
+        self.assertIn(br.LABELS["en"]["by_engine"], br.dashboard(results, None, "en"))
+        one = next(iter(results["summary"]["by_engine"]))
+        results["summary"]["by_engine"] = {one: results["summary"]["by_engine"][one]}
+        self.assertNotIn(br.LABELS["en"]["by_engine"], br.dashboard(results, None, "en"))
 
 
 

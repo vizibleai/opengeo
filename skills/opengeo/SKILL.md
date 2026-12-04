@@ -169,7 +169,7 @@ Read the section of `references/tracks.md` for `type`. Each check belongs to one
 Write `geo/report.md` in the user's language, in plain words with short tables:
 
 1. **Where the chain breaks:** one or two sentences with the link where the brand drops out most often, and the number. When only Claude was asked, say it here: one engine, a direction rather than every AI.
-2. **The chain at a glance:** one row per link, with its state and the number behind it: crawlers allowed or not, found in N of M searched answers, own site cited in N, cited and passed over N times, recommended in N, first place N times. Then the count of each `breaks_at`, and the unclaimed questions.
+2. **The chain at a glance:** one row per link, with its state and the number behind it: crawlers allowed or not, found in N of M searched answers, own site cited in N, cited and passed over N times, recommended in N, first place N times. Then the count of each `breaks_at`, and the questions where nobody was recommended (`unclaimed` in `results.json`; write "nobody recommended", the chart's words, not "unclaimed").
 3. **Scope:** brand, what it sells, buyers, market, language, engines, samples, date, and the assumptions you made.
 4. **Link 1, Read:** crawler access per engine, pages empty without JavaScript, indexing problems, worst first.
 5. **Link 2, Found:** what the engines search for, with examples of Claude's queries, where the brand's pages rank for them, and the pages that come up instead.

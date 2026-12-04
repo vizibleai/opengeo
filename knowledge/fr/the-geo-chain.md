@@ -31,7 +31,7 @@ Le même moteur fait les deux, selon la question : les prix, les « meilleur X c
 | Copilot | l'index de Bing | Bingbot ; Bing Webmaster Tools, un sitemap soumis, IndexNow |
 | ChatGPT | son propre robot et des partenaires de recherche | OAI-SearchBot et ChatGPT-User |
 | Perplexity | son propre robot et son propre index | PerplexityBot et Perplexity-User |
-| Claude | ses outils de recherche web | Claude-SearchBot et Claude-User |
+| Claude | l'index de Brave Search (Anthropic cite Brave comme fournisseur de sa recherche web) | Claude-SearchBot et Claude-User ; Google Search Console et Bing Webmaster Tools ne l'atteignent pas, vérifiez les pages de la marque sur search.brave.com |
 
 Tout cela évolue. En cas de doute, lisez la documentation de chaque éditeur sur ses robots, et fiez-vous à ce que montre votre propre audit.
 

@@ -56,6 +56,6 @@ The score is a checklist, not a published ranking factor. Use it to compare a br
 ## By hand
 
 - **Cited pages that are now dead.** Take every cited URL on the brand's domain from `results.json` and check it answers 200 (`curl -sI <url>`). Redirect each 404 to the nearest live page; `make_fixes.py` drafts the list.
-- **Search indexes.** AI Overviews and AI Mode start from Google's index; Copilot and several assistants from Bing's. Ask the user to confirm in Google Search Console and Bing Webmaster Tools that key pages are indexed and the sitemap is submitted to both. IndexNow brings new pages into Bing quickly.
+- **Search indexes.** AI Overviews, AI Mode and Gemini start from Google's index; Copilot and several assistants from Bing's; Claude searches Brave's. Ask the user to confirm in Google Search Console and Bing Webmaster Tools that key pages are indexed and the sitemap is submitted to both. IndexNow brings new pages into Bing quickly. Brave has no such console: search the brand's name and key pages on search.brave.com to see what Claude can find.
 - **Crawler visits in the logs.** If the user can export server logs, or read them in their host or CDN, count AI crawler visits per page. A page no crawler opens can't be found, cited or lifted. `references/measure.md` has the commands.
 - **Honest dates.** Open three key pages: does the "updated" date match what the page says?

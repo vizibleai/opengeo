@@ -76,7 +76,7 @@ With several samples of one question, report "recommended in 2 of 3" and point o
 
 ## Source types
 
-Every cited or retrieved domain gets a type: `brand`, `competitor`, `forum`, `video`, `review`, `list` (pages ranking or comparing several products), `news`, `encyclopedia`, `docs`, `social`, `other`. Check the guesses for the 10 most-cited domains and correct them in `source_types_manual`; corrections are kept.
+Every cited or retrieved domain gets a type: `brand`, `competitor`, `forum`, `video`, `review`, `list` (pages ranking or comparing several products), `news`, `encyclopedia`, `docs`, `social`, `directory` (event calendars, company and supplier directories), `other`. Check the guesses for the 10 most-cited domains and correct them in `source_types_manual`; corrections are kept.
 
 ## Reading the numbers honestly
 

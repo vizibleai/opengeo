@@ -19,7 +19,7 @@ For engines that don't show their searches, run the obvious queries yourself (th
 **On your own site:**
 
 - **A page in the engine's words** for each money question you lose: the query's wording in the title and the first sentence, the answer right after.
-- **Pages that can rank.** Being found by an AI engine still largely means ranking in the index it searches. Make sure the page is indexed in Google and Bing, linked from the homepage or main navigation, and not cannibalised by five near-duplicates.
+- **Pages that can rank.** Being found by an AI engine still largely means ranking in the index it searches. Make sure the page is indexed in Google and Bing (and shows up on search.brave.com, which Claude searches), linked from the homepage or main navigation, and not cannibalised by five near-duplicates.
 
 **On the pages the engine finds** (usually the bigger lever):
 

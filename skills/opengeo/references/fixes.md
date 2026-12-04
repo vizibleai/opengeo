@@ -10,6 +10,8 @@ Work along the chain. An answer that breaks at `read` will never reach `lifted`,
 4. **Unclaimed questions** close to buying come next: nobody holds them yet.
 5. **Keep one fix outside the brand's own site** in the top five. In categories where lists and forums hold most of the citations, the brand's pages alone rarely move links 2 and 3.
 
+**Say which engines a fix can move.** Google Search Console helps AI Overviews, AI Mode and Gemini; Bing Webmaster Tools and IndexNow help Copilot and ChatGPT; neither reaches Claude, which searches Brave's index. When the audit asked only Claude, an indexing fix for Google or Bing won't show in the Claude rerun: write that next to the fix, and for Claude's `found` breaks check the brand's pages on search.brave.com and rely on the third-party pages its searches already return.
+
 For each action, write three things in the plan: the answers it should move (by id), the effort in hours or days, and the evidence that it can work (the page the engine cited instead already does exactly this).
 
 | Break | What fixes it | How quickly answers can move |

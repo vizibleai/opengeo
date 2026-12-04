@@ -12,7 +12,7 @@
       "description": "OpenGEO: a free GEO audit of your brand. Follows the GEO chain behind every AI answer (read, found, cited, lifted, recommended) across ChatGPT, Gemini, Perplexity, Copilot and Google AI, shows the link where your brand drops out for each buyer question, and fixes that link first. Records the searches Claude runs. No API keys.",
       "license": "MIT",
       "homepage": "https://github.com/vizibleai/opengeo",
-      "version": "2.0.0"
+      "version": "2.0.1"
     }
   ]
 }
